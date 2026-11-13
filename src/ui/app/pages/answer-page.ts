@@ -5,7 +5,7 @@ import { loading, skeletonTable } from "../components/skeleton.js";
 import { historyWord } from "../labels.js";
 import { renderLiveRun } from "./run-pane.js";
 import { taskCta } from "./task-views.js";
-import { renderCredit, renderDecomposition, renderInterference, renderKinds, renderConcentration, renderOutreach, renderReferrals, renderSearchDemand, renderShape, renderUptake, type SourceActions } from "./source-sections.js";
+import { renderCredit, renderDecomposition, renderInterference, renderKinds, renderPageTypes, renderConcentration, renderOutreach, renderReferrals, renderSearchDemand, renderShape, renderUptake, type SourceActions } from "./source-sections.js";
 import { renderDecoys, renderExperiments, renderFraming, renderHumanCheck, renderPhrasing, renderSchedule, renderStability, renderTier, renderVariance, renderVersions, type FoldCard, type TrustActions } from "./trust-sections.js";
 import type { CitedPages, RunAction } from "./home-view.js";
 import type { InsightsShape, LoadState, ProjectRow, RunRow } from "../types.js";
@@ -45,6 +45,8 @@ export interface SourcesState extends AnswerPageState {
   creditState: LoadState;
   kinds: Arg<typeof renderKinds, 1>;
   kindsState: LoadState;
+  pageTypes: Arg<typeof renderPageTypes, 1>;
+  pageTypesState: LoadState;
   shape: Arg<typeof renderShape, 1>;
   shapeState: LoadState;
   concentration: Arg<typeof renderConcentration, 1>;
@@ -193,6 +195,7 @@ export function renderAnswerEngine(state: SourcesState, selected: ProjectRow | n
     + card("source-referrals", "Who arrived from an assistant", "Analytics sessions by referring assistant. Being named is one claim; somebody arriving because of it is another.", renderReferrals(state.referralsState, state.referrals, state.pullingReferrals, actions))
     + card("source-credit", "Who gets the credit", "Where a page was cited against how much of the answer it actually accounts for. A page credited first that the answer took nothing from was credited for something other than its content.", renderCredit(state.creditState, state.credit, actions))
     + card("source-kinds", "What kind of page gets cited", "The ranked best-of listicle was the most cited format in published work, at about a fifth of everything. What wins here is a different question, and this is the answer to it.", renderKinds(state.kindsState, state.kinds, actions))
+    + card("source-page-types", "Which kind of page wins each topic", "Every cited address typed from the address alone, per topic and per run, with the rule that typed it.", renderPageTypes(state.pageTypesState, state.pageTypes, actions))
     + card("source-shape", "How the pages that beat you are built", "The same facts rendered as structure instead of prose were measured to take citation credit from the page that stayed prose. This is the one lever here with a causal test behind it.", renderShape(state.shapeState, state.shape, actions))
     + card("source-concentration", "Who supplies these answers", "A category where a handful of domains account for most citations is one where getting onto those domains is the whole game. A long tail is one where a new page can still get in.", renderConcentration(state.concentrationState, state.concentration, actions))
     + card("source-interference", "Someone else is working on this answer", "A document rewritten to match what an engine likes to cite stays factually consistent with the original, so nothing that checks facts will catch one. What is left is shape.", renderInterference(state.interferenceState, state.interference, actions))

@@ -5,6 +5,7 @@ import { kindWords } from "../labels.js";
 import { bar, creditRows, outreachRow, searchDemandRow, shapeRow } from "./metric-cells.js";
 import { taskCta } from "./task-views.js";
 import { section } from "../components/primitives.js";
+import { pageTypesView, type PageTypeReportView } from "./page-types-view.js";
 import type { LoadState } from "../types.js";
 import type { InterferenceReport } from "../../../product/citations/interference.js";
 import type { ConcentrationReport } from "../../../product/citations/concentration.js";
@@ -27,6 +28,7 @@ export interface SourceActions {
   loadShape(): void;
   loadCredit(): void;
   loadKinds(): void;
+  loadPageTypes(): void;
   loadOutreach(): void;
   loadSearchDemand(): void;
   loadReferrals(): void;
@@ -150,6 +152,14 @@ export function renderCredit(status: LoadState, report: CreditReport | null | un
   return '<p>' + html(lead) + '</p>' + over + under + none
     + '<p class="subtle">' + html(report.finding) + '</p>'
     + '<p class="mlegend">' + html(report.caveat) + '</p>';
+}
+
+export function renderPageTypes(status: LoadState, report: PageTypeReportView | null | undefined, actions: Pick<SourceActions, "loadPageTypes">): string {
+  if (status === "idle") { actions.loadPageTypes(); }
+  if (status !== "ready" || !report) {
+    return '<p class="subtle">' + (status === "error" ? "Could not read which kind of page wins each topic." : "Reading which kind of page wins each topic.") + '</p>';
+  }
+  return pageTypesView(report);
 }
 
 export function renderKinds(status: LoadState, report: PageKindReport | null | undefined, actions: Pick<SourceActions, "loadKinds">): string {
