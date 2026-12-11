@@ -20,9 +20,8 @@ export function insightTable(columns: any, head: any, rows: any[], empty: string
   return '<div class="mtable"><div class="mhead ' + columns + '">' + (head as any).map((label: any) => '<span>' + html(label) + '</span>').join("") + '</div>' + rows.join("") + '</div>';
 }
 
-// Prominence and framing are means over the answers that named the brand,
-// which on a handful of them cannot be told from a coin. The counts are the
-// finding there, and a percentage beside "Not named" is the old bug.
+// Prominence and framing are means over the answers that named the brand, so on
+// a handful the counts are the finding, and a percentage beside "Not named" is the old bug.
 export function renderScoreBreakdown(score: any): string {
   if (!score || score.answers === 0) return '<p class="subtle">Nothing has been answered yet, so there is nothing to score. This is not a zero.</p>';
   const band = score.presenceInterval;
@@ -52,10 +51,8 @@ export function renderCrawlerSection(state: CrawlerState, actions: { loadCrawler
     return head + '<p class="subtle">' + (state.crawlersState === "error" ? "Could not read the access log." : "Reading the access log…") + '</p></section>';
   }
   const report = state.crawlers;
-  // The guard tested for a state this endpoint has never returned, so the
-  // table below it has never been drawn: every reader got the warning box
-  // and nothing else, whatever was in the log. What decides is whether
-  // there is any activity to show.
+  // The old guard tested a state this endpoint never returns, so the table was never drawn.
+  // What decides is whether there is any activity to show.
   if (!report.activity) {
     return head + '<div class="warning-box">' + html(report.detail) + '</div>' + crawlerUpload(state.crawlerUploading, state.crawlerNotice) + '</section>';
   }
@@ -67,10 +64,8 @@ export function renderCrawlerSection(state: CrawlerState, actions: { loadCrawler
   const orphan = activity.citedNeverFetched.length
     ? '<p class="mlegend">' + activity.citedNeverFetched.length + ' cited page(s) were never seen being fetched, so those citations came from a cache, a training set or a third party.</p>'
     : '';
-  // Whose log this is. A path set on the server is that server's log and
-  // every project on it reads the same traffic; an uploaded one is this
-  // project's. Saying which is the difference between a figure a reader
-  // can act on and one they cannot place.
+  // A path set on the server is the same log for every project on it; an upload is this
+  // project's. Saying which lets a reader place the figure.
   const whose = report.source === "upload"
     ? '<p class="subtle">Counted from a log you uploaded.</p>'
     : report.source

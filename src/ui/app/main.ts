@@ -466,7 +466,6 @@ export function boot(): void {
       return parts.length ? "?" + parts.join("&") : "";
     }
 
-
     /** The mark each rival's own site declares, read once by the server and
      * kept. A domain with no mark is remembered as having none. */
     async function loadBrandIcons(domains: string[]) {
@@ -709,7 +708,6 @@ export function boot(): void {
       control.textContent = label;
     }
 
-
     /** A draft with nowhere to go is not finished work, so it leaves as text.
      * Clipboard access can be refused, and saying so beats a silent no-op. */
     async function copyText(control: Element, text: string) {
@@ -868,8 +866,6 @@ export function boot(): void {
       render();
     }
 
-
-
     async function captureSignals(button: any) {
       const selected = project();
       if (!selected) return;
@@ -920,11 +916,6 @@ export function boot(): void {
     // dropping to zero, because a run that parsed nothing is not 0% visibility.
     /** One shell for every marketer page, so each one loads the same way and
      * an empty one says what is absent rather than showing nothing. */
-
-
-
-
-
 
     /** What this product can connect to. It answers whether or not key entry
      * is open, so a closed server still says what Setup would ask for. */
@@ -1047,10 +1038,6 @@ export function boot(): void {
     // runs that asked enough to read a figure off. A line through a one-answer
     // run is a picture of how big the run was.
 
-
-
-
-
     // A second run is refused by the server, so the page must not offer one.
     function runActionButton(label: string, enabled?: boolean) {
       if (state.liveRun) return button({ label: "Watch the run", kind: "primary", on: { "data-open-run": state.liveRun.id } });
@@ -1094,9 +1081,6 @@ export function boot(): void {
       body.scrollTop = top;
       if (head) head.innerHTML = runPaneProgress(currentPaneRun());
     }
-
-
-
 
     async function loadRankingPlan() {
       if (!state.selectedId || state.rankPlanState === "loading") return;
@@ -1145,8 +1129,6 @@ export function boot(): void {
       render();
     }
 
-
-
     async function loadOutreach() {
       if (!state.selectedId || state.outreachState === "loading") return;
       state.outreachState = "loading";
@@ -1166,7 +1148,6 @@ export function boot(): void {
         (value) => { state.uptake = value; state.uptakeState = "ready"; }, () => { state.uptakeState = "error"; });
       render();
     }
-
 
     // Shapes, not findings. A rewrite aimed at being cited stays factually
     // consistent with the original, so nothing that checks facts catches one.
@@ -1361,8 +1342,6 @@ export function boot(): void {
       render();
     }
 
-
-
     /** The corpus report, which is absent until one has been built. A 404 here
      * is a configuration answer and carries the corpora it could be built from. */
     async function loadDemand() {
@@ -1464,7 +1443,6 @@ export function boot(): void {
       render();
     }
 
-
     // The comparison had no way to be fed from the product at all: it shipped
     // with the measurement and without a door into it.
     async function suggestWordings(control: Element) {
@@ -1553,7 +1531,6 @@ export function boot(): void {
       const bulk = document.querySelector(".prompt-bulk");
       if (bulk) bulk.innerHTML = promptBulkInner(state);
     }
-
 
     // Repaints the rows alone. The whole page is 70KB of markup, so re-rendering
     // it per keystroke is felt; this needs .model-list to wrap only the rows.
