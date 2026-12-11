@@ -2,6 +2,7 @@ import { hasProviderKey, providerEnvKeys, resolveProviderKey } from "../../confi
 import { openRouterAccountBalance, type OpenRouterAccountBalance } from "../../providers/openrouter-account.js";
 import { accessEndpoint, canCite, PROVIDER_ACCESS, type ProviderAccess } from "./provider-access.js";
 import type { ProductModelCatalog, ProviderModelCatalogItem } from "./model-selection-schema.js";
+import { localGatewayRefusal } from "./local-model-catalog.js";
 import type { ProductProviderId } from "./provider-id.js";
 
 export interface ProviderStatus {
@@ -104,7 +105,7 @@ function missingConfiguration(access: ProviderAccess): string {
     return `No Azure key set. Add ${keys}, AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_DEPLOYMENTS.`;
   }
   if (access.id === "openai-compatible") {
-    return "No local gateway set. Point OPENAI_COMPATIBLE_BASE_URL at an OpenAI-compatible endpoint.";
+    return "No gateway base URL set. Point OPENAI_COMPATIBLE_BASE_URL, or Base URL here, at an OpenAI-compatible endpoint.";
   }
   if (access.id === "bedrock") {
     return `No AWS credentials set. Add ${keys}, AWS_BEDROCK_ACCESS_KEY_ID and AWS_BEDROCK_REGION.`;
@@ -142,6 +143,12 @@ function detailFor(access: ProviderAccess, state: {
 
 function noModels(access: ProviderAccess): string {
   if (access.id === "azure-openai") return "Key set, but no deployments declared. List them in AZURE_OPENAI_DEPLOYMENTS.";
+  if (access.id === "openai-compatible") {
+    const refused = localGatewayRefusal();
+    if (refused) {
+      return `The gateway is reachable but refused the key (HTTP ${refused}). Set ${providerEnvKeys(access.id).join(" or ")} to the key it expects.`;
+    }
+  }
   if (access.id === "bedrock") {
     return "Configured, but this region listed no text model. The credentials may lack bedrock:ListFoundationModels, or no model is enabled here yet.";
   }

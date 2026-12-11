@@ -101,6 +101,8 @@ export function resolveProviderKey(providerId: string, explicitKey?: string): st
     const value = envSecretValue(key);
     if (value) return value;
   }
+  // Ollama, LM Studio and local shims check no key, so the gateway runs without one.
+  if (providerId === "openai-compatible" && openAICompatibleBaseUrl()) return "";
   throw new Error(`Missing API key for provider "${providerId}". Expected one of: ${keys.join(", ") || "none"}`);
 }
 
@@ -109,7 +111,7 @@ export function hasProviderKey(providerId: string): boolean {
     return Boolean(azureOpenAIEndpoint()) && providerEnvKeys(providerId).some((key) => Boolean(envSecretValue(key)));
   }
   if (providerId === "openai-compatible") {
-    return Boolean(openAICompatibleBaseUrl()) && providerEnvKeys(providerId).some((key) => Boolean(envSecretValue(key)));
+    return Boolean(openAICompatibleBaseUrl());
   }
   if (providerId === "bedrock") {
     return Boolean(bedrockRegion()) && Boolean(bedrockAccessKeyId())
