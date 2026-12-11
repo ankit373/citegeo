@@ -196,7 +196,7 @@ export class OpenAICompatibleProvider implements AnswerProvider {
       ...bodyPatch,
     };
     const headers = {
-      ...(this.authHeader === "bearer"
+      ...(!input.apiKey ? {} : this.authHeader === "bearer"
         ? { Authorization: `Bearer ${input.apiKey}` }
         : { [this.authHeader]: input.apiKey }),
       "Content-Type": "application/json",

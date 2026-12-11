@@ -493,6 +493,13 @@ test("custom OpenAI-compatible gateway uses chat completions offline and Respons
   assert.equal(captured[1]?.url, "https://gateway.example/v1/responses");
   assert.equal(captured[0]?.body.messages !== undefined, true);
   assert.deepEqual(captured[1]?.body.tools, [{ type: "web_search" }]);
+  assert.equal(captured[0]?.headers.Authorization, "Bearer test-key");
+
+  // A gateway with no key gets no Authorization header, not "Bearer " with nothing after it.
+  await provider.run(input({ apiKey: "" }));
+  await provider.run(input({ apiKey: "", webSearchEnabled: true }));
+  assert.equal(captured[2]?.headers.Authorization, undefined);
+  assert.equal(captured[3]?.headers.Authorization, undefined);
 });
 
 test("empty unstructured answers remain errors even when token-limited", async () => {

@@ -145,7 +145,7 @@ export class ResponsesCompatibleProvider implements AnswerProvider {
     if (tools.length) body.tools = tools;
 
     const headers = {
-      ...(this.authHeader === "bearer" ? { Authorization: `Bearer ${input.apiKey}` } : { [this.authHeader]: input.apiKey }),
+      ...(!input.apiKey ? {} : this.authHeader === "bearer" ? { Authorization: `Bearer ${input.apiKey}` } : { [this.authHeader]: input.apiKey }),
       "Content-Type": "application/json",
       ...this.extraHeaders,
     };

@@ -1,4 +1,4 @@
-import { azureOpenAIDeployments, integrationSetting, openAICompatibleBaseUrl } from "../../config/env.js";
+import { azureOpenAIDeployments, integrationSetting, openAICompatibleBaseUrl, resolveProviderKey } from "../../config/env.js";
 import type { ProductModelCatalog, ProviderModelCatalogItem } from "./model-selection-schema.js";
 
 // Lists whatever an OpenAI-compatible endpoint advertises at /v1/models. That is
@@ -10,16 +10,28 @@ function compatibleGatewayWebSearchEnabled(): boolean {
   return value?.trim().toLowerCase() === "true";
 }
 
+let refusedWith: number | null = null;
+
+/** The status of the last listing the gateway refused, so a 401 is not read as zero models. */
+export function localGatewayRefusal(): number | null {
+  return refusedWith;
+}
+
 export class OpenAiCompatibleProductModelCatalog implements ProductModelCatalog {
   async list(): Promise<ProviderModelCatalogItem[]> {
+    refusedWith = null;
     const base = openAICompatibleBaseUrl();
     if (!base) return [];
+    const key = resolveProviderKey("openai-compatible");
     let response: Response;
     try {
-      response = await fetch(new URL("models", base.endsWith("/") ? base : `${base}/`));
+      response = await fetch(new URL("models", base.endsWith("/") ? base : `${base}/`), {
+        headers: key ? { Authorization: `Bearer ${key}` } : {},
+      });
     } catch {
       return [];
     }
+    if (response.status === 401 || response.status === 403) refusedWith = response.status;
     if (!response.ok) return [];
     const payload = (await response.json()) as { data?: unknown };
     const rows = Array.isArray(payload?.data) ? payload.data : [];
