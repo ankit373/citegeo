@@ -102,6 +102,33 @@ rg -n "OPENROUTER|OPENAI|ANTHROPIC|GEMINI|PERPLEXITY|DEEPSEEK|api_key|secret|tok
 
 Never include `.env`, generated reports, private domains or prompts, or local run directories.
 
+## Mutation testing
+
+Mutation testing changes the code in small ways and checks that a test fails.
+A change no test notices is a gap in the tests. It runs on the compiled output,
+so the first few minutes go to building and timing every test file once.
+
+Mutate the files you changed:
+
+```bash
+npm run test:mutation -- --mutate src/product/topics/visibility-score.ts
+```
+
+Pass several files as a comma separated list. Leave out `--mutate` to mutate
+everything under `src/`, which takes hours. Survivors print to the terminal, and
+the full report is written to `reports/mutation/mutation.html`.
+
+To see which mutants one module's own tests kill, limit the test files:
+
+```bash
+npm run test:mutation -- --mutate src/product/insights/csv.ts --testFiles dist/test/csv.test.js
+```
+
+On a pull request, the "Mutation testing" workflow mutates the changed files
+under `src/` and writes the score and survivors to the job summary. It reports
+only and never fails the pull request. A weekly run mutates everything, in
+incremental mode, and keeps the HTML and JSON report as an artifact.
+
 ## Documentation to update alongside code
 
 - Changing report behaviour: `docs/report-standard.md`, `docs/capability-matrix.md`, `README.md`

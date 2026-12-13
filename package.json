@@ -15,6 +15,7 @@
     "lint": "biome lint src test e2e scripts",
     "self-check": "npm run build && node --test dist/**/*.test.js",
     "test": "npm run self-check",
+    "test:mutation": "stryker run",
     "check:scripts": "node scripts/check-emitted-scripts.mjs",
     "check:docs": "node scripts/check-doc-links.mjs",
     "check:theme": "node scripts/check-theme-tokens.mjs",
@@ -54,6 +55,9 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
     "@playwright/test": "^1.65.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/tap-runner": "10.1.1",
+    "@stryker-mutator/typescript-checker": "10.1.1",
     "@tailwindcss/cli": "^4.3.5",
     "@types/node": "^24.19.2",
     "@types/nodemailer": "^8.0.2",
