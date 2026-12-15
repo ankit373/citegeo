@@ -80,8 +80,8 @@ skipped for the same reason: Dependabot cannot agree to anything.
 ## Signing the CLA
 
 Your first pull request needs a signed [Contributor License Agreement](CLA.md).
-A bot comments on the pull request with the one sentence to reply with, and that
-covers every pull request you open afterwards.
+Until you sign, the CLA check fails and its summary gives the one sentence to
+post as a comment. That covers every pull request you open afterwards.
 
 You keep the copyright on your work. The agreement lets the project keep
 distributing it under the MIT licence without tracking down each author again.
