@@ -1,11 +1,8 @@
 name: CLA
 
-# pull_request_target is safe here: no step checks out or runs the pull request code.
-on:  # zizmor: ignore[dangerous-triggers]
-  issue_comment:
-    types: [created]
-  pull_request_target:
-    types: [opened, synchronize, reopened, closed]
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
@@ -15,32 +12,56 @@ jobs:
     name: Check the CLA signature
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # Only react to the signing phrase, never to ordinary PR comments.
-    if: >
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
-       contains(github.event.comment.body, 'I have read the CLA Document and I hereby sign the CLA')) ||
-      github.event_name == 'pull_request_target'
     permissions:
-      actions: write
-      contents: write
-      pull-requests: write
-      statuses: write
+      contents: read
+      pull-requests: read
     steps:
-      # Signatures are stored in this repository, so no external service and no
-      # paid plan is involved. The branch keeps them out of main's history.
-      # Archived upstream but still working; pinned by commit so it cannot change.
-      - uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08  # v2.6.1  # zizmor: ignore[archived-uses]
+      - name: Check every committer has signed
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          path-to-signatures: signatures/version1/cla.json
-          path-to-document: https://github.com/ankit373/citegeo/blob/main/CLA.md
-          branch: cla-signatures
-          allowlist: ankit373,dependabot[bot],dependabot-preview[bot]
-          custom-notsigned-prcomment: >
-            Thanks for the pull request. Before it can be merged, please read the
-            [CLA](https://github.com/ankit373/citegeo/blob/main/CLA.md) and sign it
-            by posting the sentence below as a comment on this pull request. You
-            only ever do this once.
-          custom-pr-sign-comment: I have read the CLA Document and I hereby sign the CLA
-          custom-allsigned-prcomment: Every contributor on this pull request has signed the CLA.
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          ALLOWLIST: ankit373,dependabot[bot],dependabot-preview[bot]
+          SIGN: I have read the CLA Document and I hereby sign the CLA
+          QUERY: |
+            query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $number) {
+                  commits(first: 100, after: $endCursor) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes { commit { oid
+                      author { user { login databaseId } }
+                      committer { user { login databaseId } } } }
+                  }
+                }
+              }
+            }
+        run: |
+          set -euo pipefail
+          signed=$(gh api "repos/$REPO/contents/signatures/version1/cla.json?ref=cla-signatures" \
+            --jq '.content' | base64 -d | jq -c '[.signedContributors[].id]')
+          committers=$(gh api graphql --paginate -F owner="${REPO%/*}" -F name="${REPO#*/}" -F number="$PR" -f query="$QUERY" \
+            --jq '.data.repository.pullRequest.commits.nodes[].commit | {oid, user: (.author.user // .committer.user)}' \
+            | jq -sc '.')
+          missing=$(jq -nr --argjson signed "$signed" --argjson c "$committers" --arg allow "$ALLOWLIST" '
+            ($allow | split(",")) as $allowed
+            | $c[]
+            | select(.user.databaseId != 41898282)
+            | if .user == null then "commit \(.oid) has no GitHub account behind its author or committer"
+              elif (.user.login | IN($allowed[])) or (.user.databaseId | IN($signed[])) then empty
+              else "@\(.user.login)" end' | sort -u)
+          if [ -z "$missing" ]; then
+            echo "Every committer has signed the CLA."
+            exit 0
+          fi
+          {
+            echo "### The CLA is not signed yet"
+            echo
+            echo "Read [CLA.md](https://github.com/$REPO/blob/main/CLA.md), then post this as a comment on the pull request:"
+            echo
+            echo "> $SIGN"
+            echo
+            echo "Not signed:"
+            printf '%s\n' "$missing" | sed 's/^/- /'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
