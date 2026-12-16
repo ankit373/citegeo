@@ -1,13 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  arrivalsPanel, dashboardBody, demandPanel, heroStats, leaderboardBars, matrixColumnPicker, movesList, narrowMatrix, panelBody, panelToggle, reachPanel, sourcesPanel, splitRows, summaryTiles,
-  rivalChart,
-  rivalPanel, rivalRanks, rivalStandings, 
-  topicMatrix, rowVerdict,
-  dashboardPanels, boardStatus, headline,
-  type DashboardData,
-} from "../src/ui/app/pages/dashboard-view.js";
+import { dashboardBody, dashboardPanels, headline, heroStats, leaderboardBars, panelBody, panelToggle, summaryTiles } from "../src/ui/app/pages/dashboard-view.js";
+import { arrivalsPanel, demandPanel, movesList, reachPanel, sourcesPanel, splitRows } from "../src/ui/app/pages/dashboard-panels.js";
+import { rivalChart, rivalPanel, rivalRanks, rivalStandings } from "../src/ui/app/pages/rival-chart.js";
+import { matrixColumnPicker, narrowMatrix, rowVerdict, topicMatrix } from "../src/ui/app/pages/topic-matrix.js";
+import { boardStatus, type DashboardData } from "../src/ui/app/pages/dashboard-data.js";
 import { archived } from "../src/ui/app/format.js";
 
 function data(overrides: Partial<DashboardData> = {}): DashboardData {
