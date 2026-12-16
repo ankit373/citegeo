@@ -134,7 +134,7 @@ export const PROVIDER_ACCESS: ProviderAccess[] = [
     endpoint: null,
     resolveEndpoint: () => openAICompatibleBaseUrl() || null,
     cost_note: "Runs cost nothing and never leave this machine.",
-    setup_note: "Any OpenAI-compatible endpoint. The key may be a placeholder.",
+    setup_note: "Any OpenAI-compatible endpoint. A key is needed only when the gateway checks one.",
     settings: [
       { key: "baseUrl", label: "Base URL", envKey: "OPENAI_COMPATIBLE_BASE_URL" },
       { key: "webSearch", label: "Gateway web search (true or false)", envKey: "OPENAI_COMPATIBLE_WEB_SEARCH" },
