@@ -88,7 +88,7 @@ CiteGEO runs on your own keys, for any of the providers listed in [`.env.example
 
 OpenRouter also accepts `OPENROUTER_KEY` after `OPENROUTER_API_KEY`, and Bedrock accepts `AWS_SECRET_ACCESS_KEY` after `AWS_BEDROCK_SECRET_ACCESS_KEY`.
 
-The project root's `.env` is loaded at process start and never overwrites an existing non-empty environment value. The container never automatically includes the host's `.env`; use environment injection or a read-only secret file instead. A key file that does not exist, cannot be read, or is empty falls through to the next step, and counts as a missing key when nothing is stored.
+The project root's `.env` is loaded at process start and never overwrites an existing non-empty environment value. The container never automatically includes the host's `.env`; use environment injection or a read-only secret file instead. A key file that does not exist or cannot be read falls through to a key stored under Setup. An empty key file counts as a missing key.
 
 To allow a real execution under an already-authorized budget, add this to the `docker run` above:
 
