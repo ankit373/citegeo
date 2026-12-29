@@ -58,7 +58,7 @@ const calls: string[] = [];
 const spy = (...names: string[]) => Object.fromEntries(names.map((name) => [name, () => { calls.push(name); }]));
 const answerActions = () => spy("loadAnswerEngine", "loadLiveRun") as unknown as AnswerActions;
 const citedActions = () => spy("loadCited", "loadHistory") as unknown as CitedActions;
-const sourceActions = () => spy("loadAnswerEngine", "loadLiveRun", "loadCited", "loadHistory", "loadInterference", "loadConcentration", "loadShape", "loadCredit", "loadKinds", "loadOutreach", "loadSearchDemand", "loadReferrals", "loadUptake") as unknown as SourcesActions;
+const sourceActions = () => spy("loadAnswerEngine", "loadLiveRun", "loadCited", "loadHistory", "loadInterference", "loadConcentration", "loadShape", "loadCredit", "loadKinds", "loadPageTypes", "loadOutreach", "loadSearchDemand", "loadReferrals", "loadUptake") as unknown as SourcesActions;
 const trustActions = () => spy("loadAnswerEngine", "loadLiveRun", "loadCheck", "loadExperiments", "loadSchedule") as unknown as TrustPageActions;
 const fold: FoldCard = (id, title, _blurb, body) => `<fold ${id}>${title}${body}</fold>`;
 const runAction = (label: string) => `RUN[${label}]`;
@@ -70,7 +70,7 @@ function sourcesState(over: Partial<SourcesState> = {}): SourcesState {
     answerEngine: insightsOf(cited), answerEngineState: "ready", liveRun: null, lastRun: null, promptRunning: false, panelOpen: [],
     cited: analysisOf(cited), citedState: "ready", history: buildCitationHistory(cited), historyState: "ready",
     uptake: null, uptakeState: "ready", outreach: null, outreachState: "ready", harvesting: false, searchDemand: null, searchDemandState: "ready", pulling: false,
-    referrals: null, referralsState: "ready", pullingReferrals: false, credit: null, creditState: "ready", kinds: null, kindsState: "ready", shape: null, shapeState: "ready",
+    referrals: null, referralsState: "ready", pullingReferrals: false, credit: null, creditState: "ready", kinds: null, kindsState: "ready", pageTypes: null, pageTypesState: "ready", shape: null, shapeState: "ready",
     concentration: null, concentrationState: "ready", interference: null, interferenceState: "ready", ...over,
   };
 }
