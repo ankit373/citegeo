@@ -18,6 +18,9 @@ const measurementWorkbenchScript = String.raw`<script>
     return body;
   };
   const currentProject = () => state.projects.find((item) => item.id === state.projectId) || null;
+  // Blocked site data makes storage throw; that must never read as a server failure.
+  const storedProjectId = () => { try { return window.localStorage.getItem("citegeo.product.projectId") || window.localStorage.getItem("citegeo-current-project") || ""; } catch (_) { return ""; } };
+  const storeProjectId = (id) => { try { window.localStorage.setItem("citegeo.product.projectId", id); } catch (_) { return; } };
   const activeWatchSet = () => state.watchSets.find((item) => item.status === "active" && item.baselineId === state.project?.activeBaselineId) || null;
   const targetObject = () => state.watchSet ? state.watchSet.objects.find((item) => item.id === state.watchSet.targetObjectId) || null : null;
   const selectedObject = () => state.watchSet ? state.watchSet.objects.find((item) => item.id === state.objectId) || targetObject() : null;
@@ -68,7 +71,7 @@ const measurementWorkbenchScript = String.raw`<script>
       state.projects = listed.projects || [];
       const params = new URL(window.location.href).searchParams;
       const requested = params.get("projectId") || params.get("project");
-      const saved = window.localStorage.getItem("citegeo-current-project");
+      const saved = storedProjectId();
       if (requested && state.projects.some((item) => item.id === requested)) state.projectId = requested;
       else if (!state.projectId || !state.projects.some((item) => item.id === state.projectId)) state.projectId = state.projects.some((item) => item.id === saved) ? saved : state.projects[0] ? state.projects[0].id : "";
       state.project = currentProject();
@@ -86,7 +89,7 @@ const measurementWorkbenchScript = String.raw`<script>
         if (state.watchSet) {
           try { state.snapshot = (await api(base + "/measurement-stats", { method: "POST", body: "{}" })).snapshot; } catch (_) { state.snapshot = null; }
         } else state.snapshot = null;
-        window.localStorage.setItem("citegeo-current-project", state.projectId);
+        storeProjectId(state.projectId);
       }
       state.error = "";
     } catch (_) { state.error = "Could not read project data. Check the local service and the project configuration."; }

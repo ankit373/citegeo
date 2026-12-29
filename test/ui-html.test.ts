@@ -1,6 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderAppHtml } from "../src/ui/app-html.js";
+import { renderMeasurementWorkbenchHtml } from "../src/ui/measurement-workbench-app.js";
+import { renderProductProjectAppHtml } from "../src/ui/product-project-app.js";
+
+function unguardedStorageCalls(source: string): string[] {
+  const found: string[] = [];
+  for (let at = source.indexOf("localStorage."); at !== -1; at = source.indexOf("localStorage.", at + 1)) {
+    const opened = source.lastIndexOf("try {", at);
+    if (opened === -1 || source.slice(opened, at).includes("catch")) found.push(source.slice(at, at + 60));
+  }
+  return found;
+}
 
 test("app shell is English-only and submits the plan", () => {
   const html = renderAppHtml();
@@ -78,4 +91,22 @@ test("app shell renders the project monitoring workspace and restrained dark des
   assert.equal(html.includes('data-ui-state="loading"'), true);
   assert.equal(html.includes('data-ui-state="success"'), true);
   assert.equal(html.includes('data-ui-state="error"'), true);
+});
+
+test("storage that throws cannot fail the project or measurements views", () => {
+  // Blocked site data makes every storage call throw, and the measurements view
+  // used to report that as unreadable project data.
+  assert.deepEqual(unguardedStorageCalls(renderMeasurementWorkbenchHtml()), []);
+  assert.deepEqual(unguardedStorageCalls(renderProductProjectAppHtml()), []);
+  // The measurements view waits for the main app to boot, so a throw there blanks it too.
+  const appDirectory = join("src", "ui", "app");
+  const appFiles = readdirSync(appDirectory, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts"));
+  for (const file of appFiles) assert.deepEqual(unguardedStorageCalls(readFileSync(join(appDirectory, file), "utf8")), [], file);
+});
+
+test("the measurements view shares the main app's project key and still reads the old one", () => {
+  const html = renderMeasurementWorkbenchHtml();
+  assert.ok(html.includes('setItem("citegeo.product.projectId"'), "the measurements view stores its own project key");
+  assert.ok(html.includes('getItem("citegeo-current-project")'), "existing selections under the old key are lost");
+  assert.equal(html.includes('setItem("citegeo-current-project"'), false);
 });
