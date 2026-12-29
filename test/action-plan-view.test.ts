@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { productAppSource } from "../src/ui/app-source.js";
 import { renderProductPhase2AppHtml } from "../src/ui/product-phase2-app.js";
-import { movesList, moveEffectLabel } from "../src/ui/app/pages/dashboard-view.js";
+import { movesList, moveEffectLabel } from "../src/ui/app/pages/dashboard-panels.js";
 
 // The plan writes a why for every action. The view rendered title, evidence
 // and fix and dropped it, so the list read as chores with no reason to do any.
