@@ -162,7 +162,7 @@ test("B11 isolates keyword series and retains gaps in explicitly synthetic chart
   await expect(chart.getByText("No data yet", { exact: true })).toBeVisible();
 });
 
-test("B12 fills a scope by hand when no recognition report named anything", async ({ page }) => {
+test("B13 fills a scope by hand when no recognition report named anything", async ({ page }) => {
   await page.goto(measurementUrl());
   const id = await createProject(page, "manual.example", "Manual");
   await configure(page);
