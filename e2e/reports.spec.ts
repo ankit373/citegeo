@@ -11,7 +11,7 @@ const validationRoot = join(process.cwd(), "validation", "rebuild-phase-4-2026-0
 // Written by a Phase 3 run into validation/, which is not in the repository.
 const archiveReference = join(process.cwd(), "validation", "rebuild-phase-3-2026-09-06", "acmecloud-live-current-path.txt");
 const screenshots = join(validationRoot, "screenshots");
-const results: Array<{ id: string; status: string; screenshot: string; assertions: number }> = [];
+const results: Array<{ id: string; status: string | undefined; screenshot: string; assertions: number }> = [];
 const networkAttempts: Array<{ url: string; method: string; external: boolean }> = [];
 let temporaryRoot = "";
 let baseUrl = "";

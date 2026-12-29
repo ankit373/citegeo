@@ -157,7 +157,7 @@ test("a slow list of cited pages for the first project does not land on the seco
   await open(page, "Acme", "answer-engine");
   await read.asked;
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Other"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Other"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Other"] || "");
   await expect(page.locator(".view")).toContainText("3 of 3 answers carried a source.");
 
@@ -173,7 +173,7 @@ test("a slow citation history for the first project does not land on the second"
   await open(page, "Acme", "answer-engine");
   await read.asked;
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Other"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Other"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Other"] || "");
   await page.locator("[data-fold=\"sources-history\"] summary").click();
   await expect(page.locator("[data-fold=\"sources-history\"]")).toContainText("1 run(s) carried a citation. Two are needed");
@@ -218,7 +218,7 @@ test("reading the cited pages on one project does not show as busy on another, o
   await first.asked;
   await expect(card.getByRole("button", { name: "Reading…" })).toBeVisible();
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Other"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Other"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Other"] || "");
   await openCard(page, "source-outreach");
   await expect(card.getByRole("button", { name: "Read the cited pages" })).toBeEnabled();
@@ -255,12 +255,12 @@ test("pulling Search Console on one project does not show as busy on another, an
   await first.asked;
   await expect(card.getByRole("button", { name: "Reading…" })).toBeVisible();
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Other"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Other"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Other"] || "");
   await openCard(page, "source-demand");
   await expect(card.getByRole("button", { name: "Pull the last 90 days" })).toBeEnabled();
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Acme"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Acme"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Acme"] || "");
   await openCard(page, "source-demand");
   await expect(card.getByRole("button", { name: "Reading…" })).toBeVisible();
@@ -287,12 +287,12 @@ test("pulling Analytics referrals on one project does not show as busy on anothe
   await first.asked;
   await expect(card.getByRole("button", { name: "Reading…" })).toBeVisible();
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Other"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Other"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Other"] || "");
   await openCard(page, "source-referrals");
   await expect(card.getByRole("button", { name: "Pull the last 90 days" })).toBeEnabled();
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Acme"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Acme"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Acme"] || "");
   await openCard(page, "source-referrals");
   await expect(card.getByRole("button", { name: "Reading…" })).toBeVisible();

@@ -171,11 +171,11 @@ test("saving a configuration on one project does not show as saving on another, 
   await page.getByTestId("save-monitoring-configuration").click();
   await expect(page.getByTestId("save-monitoring-configuration")).toHaveText("Saving…");
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Blank"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Blank"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Blank"] || "");
   await expect(page.getByTestId("save-monitoring-configuration")).toHaveText("Save config v1");
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Saved switch"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Saved switch"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Saved switch"] || "");
   await expect(page.getByTestId("save-monitoring-configuration")).toHaveText("Saving…");
 
@@ -217,7 +217,7 @@ test("a slow configuration read after a save does not mark the project it was sw
   await page.getByTestId("save-monitoring-configuration").click();
   await read.asked;
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Blank"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Blank"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Blank"] || "");
   read.release();
   await read.answered;
@@ -236,7 +236,7 @@ test("a failed save on one project does not leave \"Save again\" on the next", a
   await page.getByTestId("save-monitoring-configuration").click();
   await expect(page.getByTestId("save-monitoring-configuration")).toContainText("Save again");
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Blank"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Blank"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Blank"] || "");
   await expect(page.getByTestId("save-monitoring-configuration")).toHaveText("Save config v1");
 });
@@ -252,7 +252,7 @@ test("switching within a moment of a successful save does not show the saved ver
   await page.getByTestId("save-monitoring-configuration").click();
   await expect(page.getByTestId("save-monitoring-configuration")).toContainText("Saved as v2");
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Blank"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Blank"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Blank"] || "");
   await expect(page.getByTestId("save-monitoring-configuration")).toHaveText("Save config v1");
 });
@@ -284,7 +284,7 @@ test("a slow configuration read for the first project does not land on the secon
   await page.locator('.sidebar [data-page="models"]').first().click();
   await read.asked;
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Blank"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Blank"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Blank"] || "");
   await expect(page.locator(".view")).toContainText("Currently not saved.");
 
@@ -304,7 +304,7 @@ test("a slow answer-surfaces read for the first project does not land on the sec
   await page.goto(`${baseUrl}/?projectId=${projectIds["Acme"]}`);
   await read.asked;
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Blank"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Blank"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Blank"] || "");
   await expect(page.locator(".mcols-engine .mcell", { hasText: "Not asked" }).first()).toBeVisible();
   await expect(page.locator(".mcols-engine .mcell", { hasText: "Asked on every run" })).toHaveCount(0);

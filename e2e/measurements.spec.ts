@@ -8,7 +8,7 @@ import { withoutProviderKeys } from "./loopback.js";
 
 const validationRoot = join(process.cwd(), "validation", "rebuild-phase-5-2026-09-07");
 const screenshots = join(validationRoot, "screenshots");
-const results: Array<{ id: string; status: string; screenshot: string }> = [];
+const results: Array<{ id: string; status: string | undefined; screenshot: string }> = [];
 const requests: Array<{ url: string; method: string; external: boolean }> = [];
 let root = "";
 let baseUrl = "";
@@ -83,7 +83,7 @@ async function scopeAndRun(page: Page, projectId: string): Promise<void> {
   await expect.poll(async () => (await page.request.get(`${baseUrl}/api/projects/${projectId}/measurement-runs`)).json()).toMatchObject({ runs: expect.any(Array) });
   for (let index = 0; index < 100; index += 1) {
     const runs = await (await page.request.get(`${baseUrl}/api/projects/${projectId}/measurement-runs`)).json() as { runs: Array<{ status: string }> };
-    if (runs[0] && runs[0].status !== "queued" && runs[0].status !== "running") break;
+    if (runs.runs[0] && runs.runs[0].status !== "queued" && runs.runs[0].status !== "running") break;
     await wait(30);
   }
   await page.reload();

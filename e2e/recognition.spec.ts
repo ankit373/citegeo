@@ -10,7 +10,7 @@ const validationRoot = join(process.cwd(), "validation", "rebuild-phase-3-2026-0
 const screenshotDirectory = join(validationRoot, "screenshots");
 const browserResultsPath = join(validationRoot, "browser-results.json");
 const scenarioRequests: Record<string, number> = {};
-const scenarioResults: Array<{ scenario: string; status: string; screenshot: string }> = [];
+const scenarioResults: Array<{ scenario: string; status: string | undefined; screenshot: string }> = [];
 
 let temporaryRoot = "";
 let server: ChildProcess | undefined;

@@ -102,6 +102,20 @@ rg -n "OPENROUTER|OPENAI|ANTHROPIC|GEMINI|PERPLEXITY|DEEPSEEK|api_key|secret|tok
 
 Never include `.env`, generated reports, private domains or prompts, or local run directories.
 
+## Browser suites
+
+Each suite under `e2e/` starts its own fixture server and needs no provider key.
+Install Playwright's Chromium once, then run one suite:
+
+```bash
+npx playwright install chromium
+npm run test:browser:projects
+```
+
+The other suites are the `test:browser:*` scripts in `package.json`. To use a
+local Chrome instead, set `CHROME_PATH` to its executable. Traces and the HTML
+report go to `validation/browser/<suite>/`.
+
 ## Mutation testing
 
 Mutation testing changes the code in small ways and checks that a test fails.
