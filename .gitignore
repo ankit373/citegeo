@@ -9,6 +9,9 @@ validation/
 test-results/
 playwright-report/
 blob-report/
+/reports/
+.stryker-tmp/
+stryker.log
 *.trace.zip
 *.webm
 PROJECT_CONTEXT.md

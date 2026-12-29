@@ -1,0 +1,121 @@
+name: Mutation testing
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "stryker.config.mjs"
+      - ".github/workflows/mutation.yml"
+  schedule:
+    - cron: "23 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changed:
+    name: Mutation testing (changed files)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      MUTATE_SINCE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Files to mutate
+        id: scope
+        run: |
+          files=$(node --input-type=module -e \
+            "const c = (await import('./stryker.config.mjs')).default; console.log(c.mutate.join(','))")
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          if [ -z "$files" ]; then
+            echo "No file in the mutation scope changed, so nothing to mutate." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.scope.outputs.files != ''
+        with:
+          node-version: 26
+          cache: npm
+
+      - if: steps.scope.outputs.files != ''
+        run: npm ci
+
+      - name: Mutate the changed files
+        if: steps.scope.outputs.files != ''
+        continue-on-error: true
+        run: npm run test:mutation
+
+      - name: Score and survivors
+        if: always() && steps.scope.outputs.files != ''
+        run: node scripts/mutation-summary.mjs reports/mutation/mutation.json >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.scope.outputs.files != ''
+        with:
+          name: mutation-report-pr-${{ github.event.pull_request.number }}
+          path: reports/mutation/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  full:
+    name: Mutation testing (shard ${{ matrix.shard }} of 8)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      MUTATE_SHARD: ${{ matrix.shard }}/8
+      INCREMENTAL_FILE: reports/stryker-incremental-${{ matrix.shard }}-of-8.json
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.INCREMENTAL_FILE }}
+          key: mutation-incremental-${{ matrix.shard }}-of-8-${{ github.run_id }}
+          restore-keys: mutation-incremental-${{ matrix.shard }}-of-8-
+
+      - name: Mutate this shard
+        continue-on-error: true
+        timeout-minutes: 160
+        run: npm run test:mutation -- --incremental
+
+      - uses: actions/cache/save@v6
+        if: always() && hashFiles(env.INCREMENTAL_FILE) != ''
+        with:
+          path: ${{ env.INCREMENTAL_FILE }}
+          key: mutation-incremental-${{ matrix.shard }}-of-8-${{ github.run_id }}
+
+      - name: Score and survivors
+        if: always()
+        run: node scripts/mutation-summary.mjs reports/mutation/mutation.json >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutation-report-shard-${{ matrix.shard }}-of-8
+          path: reports/
+          retention-days: 30
+          if-no-files-found: ignore
