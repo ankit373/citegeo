@@ -58,6 +58,49 @@ jobs:
           git diff --exit-code -- site \
             || { echo "site/ is stale; regenerate with: npm run build && node scripts/build-site.mjs"; exit 1; }
 
+  browser:
+    name: Browser suites
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+
+      # The fixture servers serve the compiled app from dist/.
+      - run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Each suite starts its own fixture server and strips provider keys, so
+      # a suite that needs a real provider skips with its reason.
+      - name: Run every suite against its fixture server
+        run: |
+          failed=""
+          for config in playwright.*.config.ts; do
+            npx playwright test --config "$config" || failed="$failed $config"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::These suites failed:$failed"
+            exit 1
+          fi
+
+      - name: Upload traces and reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-suites
+          path: validation/browser/
+          retention-days: 7
+
   chart:
     name: Helm chart
     runs-on: ubuntu-24.04
@@ -213,7 +256,7 @@ jobs:
     # One check for Mergify and for main's ruleset to name. The ruleset used to
     # name each matrix job by string, and a matrix change left it requiring a
     # job that could never report, with no bypass actor.
-    needs: [test, chart, docker, audit, workflows, mergify]
+    needs: [test, browser, chart, docker, audit, workflows, mergify]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
