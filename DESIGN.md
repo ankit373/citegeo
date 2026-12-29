@@ -296,7 +296,7 @@ shaped.
   changed.
 - **Durations:** `--dur-press` 80ms, `--dur-quick` 140ms (hover, focus),
   `--dur-panel` 200ms (drawer, disclosure), `--dur-chart` 300ms (a chart
-  update). [MOTION_DESIGN_SYSTEM.md](docs/MOTION_DESIGN_SYSTEM.md) has the full
+  update). [motion-design-system.md](docs/motion-design-system.md) has the full
   state model.
 - **Easing:** `--ease-out` for entering and for feedback, `--ease-move` for
   something that moves place.
