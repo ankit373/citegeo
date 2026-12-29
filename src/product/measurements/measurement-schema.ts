@@ -8,6 +8,7 @@ export const MATCHING_RULE_VERSION = "measurement-matching/v1";
 
 export type MeasurementProtocolId = typeof DOMAIN_PROTOCOL_ID | typeof KEYWORD_PROTOCOL_ID;
 export type WatchObjectRole = "target" | "competitor" | "pending_identity";
+export type WatchEntryOrigin = "recognition" | "user_entered";
 export type WatchSetStatus = "draft" | "active" | "retired";
 export type MeasurementRunStatus = "queued" | "running" | "completed" | "partial" | "failed" | "budget_blocked";
 export type MeasurementModelRunStatus = "queued" | "running" | "completed" | "partial" | "failed" | "cancelled" | "budget_blocked";
@@ -28,6 +29,7 @@ export interface WatchObject {
   sourceRecordIds: string[];
   selectedAt: string;
   identityState: "confirmed" | "pending";
+  origin?: WatchEntryOrigin | undefined;
 }
 
 export interface WatchKeyword {
@@ -39,6 +41,7 @@ export interface WatchKeyword {
   selectedAt: string;
   neutralEligible: boolean;
   neutralEligibilityReason: "eligible" | "contains_monitored_identity" | "identity_unresolved";
+  origin?: WatchEntryOrigin | undefined;
 }
 
 export interface MeasurementProtocolSnapshot {

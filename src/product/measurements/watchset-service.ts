@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { normalizeDomain } from "../../utils/domain.js";
 import { sha256 } from "../../utils/hash.js";
 import type { ProductBaseline } from "../configuration/baseline-schema.js";
 import { ProductBaselineService } from "../configuration/baseline-service.js";
@@ -48,11 +49,59 @@ function eligibleKeyword(keyword: string, objects: WatchObject[]): { eligible: b
   return { eligible: true, reason: "eligible" };
 }
 
+function applyEligibility(keywords: WatchKeyword[], objects: WatchObject[]): void {
+  for (const keyword of keywords) {
+    const eligibility = eligibleKeyword(keyword.keyword, objects);
+    keyword.neutralEligible = eligibility.eligible;
+    keyword.neutralEligibilityReason = eligibility.reason;
+  }
+}
+
+const MAX_ENTRY_LENGTH = 200;
+
+function enteredText(value: string, label: string): string {
+  const text = value.trim();
+  if (!text) throw new Error(`A scope ${label} cannot be empty.`);
+  if (text.length > MAX_ENTRY_LENGTH) throw new Error(`A scope ${label} is limited to ${MAX_ENTRY_LENGTH} characters.`);
+  return text;
+}
+
+function userCompetitor(projectId: string, entry: ManualCompetitor): WatchObject {
+  const name = enteredText(entry.name, "competitor name");
+  const rawDomain = entry.domain?.trim() || "";
+  const domain = rawDomain ? normalizeDomain(rawDomain) : null;
+  if (rawDomain && !domain) throw new Error(`The scope competitor domain "${rawDomain}" is not a domain.`);
+  return {
+    id: suggestedObjectId(projectId, name, domain), projectId, role: domain ? "competitor" : "pending_identity", name, domain, aliases: [],
+    sourceRecordIds: [], selectedAt: now(), identityState: domain ? "confirmed" : "pending", origin: "user_entered",
+  };
+}
+
+function userKeyword(projectId: string, entry: string): WatchKeyword {
+  const keyword = enteredText(entry, "keyword");
+  const normalizedKeyword = normalized(keyword);
+  return {
+    id: suggestedKeywordId(projectId, normalizedKeyword), projectId, keyword, normalizedKeyword,
+    sourceRecordIds: [], selectedAt: now(), neutralEligible: true, neutralEligibilityReason: "eligible", origin: "user_entered",
+  };
+}
+
+export interface ManualCompetitor { name: string; domain?: string | null | undefined }
+
+export interface WatchSetInput {
+  objectIds?: string[];
+  keywordIds?: string[];
+  competitors?: ManualCompetitor[];
+  keywords?: string[];
+  repetitions?: number;
+}
+
 export interface WatchSetSuggestion {
   target: WatchObject;
   competitors: WatchObject[];
   keywords: WatchKeyword[];
   sourceReportIds: string[];
+  activeWatchSetId: string | null;
 }
 
 export class ProductWatchSetService {
@@ -78,69 +127,74 @@ export class ProductWatchSetService {
 
   async suggest(projectId: string): Promise<WatchSetSuggestion> {
     const project = await this.projects.get(projectId);
-    const target: WatchObject = {
+    const reportRows = await this.readLatestReports(projectId);
+    const active = (await this.store.listWatchSets(projectId)).find((item) => item.status === "active");
+    const copied = active ? this.copyActiveScope(active, project) : { objects: [], keywords: [] };
+    const target: WatchObject = copied.objects.find((item) => item.role === "target") || {
       id: suggestedObjectId(projectId, project.brandName, project.normalizedDomain), projectId, role: "target", name: project.brandName, domain: project.normalizedDomain, aliases: project.aliases,
       sourceRecordIds: [], selectedAt: now(), identityState: "confirmed",
     };
-    const reportRows = await this.readLatestReports(projectId);
-    const seenObjects = new Map<string, WatchObject>();
+    const seenObjects = new Map<string, WatchObject>([[objectKey(target.name, target.domain), target]]);
     const seenKeywords = new Map<string, WatchKeyword>();
+    for (const object of copied.objects) if (object.role !== "target") seenObjects.set(objectKey(object.name, object.domain), object);
+    for (const keyword of copied.keywords) seenKeywords.set(keyword.normalizedKeyword, keyword);
+    const copiedObjectKeys = new Set(seenObjects.keys());
+    const copiedKeywordKeys = new Set(seenKeywords.keys());
     for (const report of reportRows) {
       for (const group of report.competitorGroups) {
-        const competitor: WatchObject = {
-          id: suggestedObjectId(projectId, group.name, group.host), projectId, role: group.host ? "competitor" : "pending_identity", name: group.name, domain: group.host, aliases: [],
-          sourceRecordIds: [...group.sourceRecordIds], selectedAt: now(), identityState: group.host ? "confirmed" : "pending",
-        };
-        const key = objectKey(competitor.name, competitor.domain);
+        const key = objectKey(group.name, group.host);
+        if (copiedObjectKeys.has(key)) continue;
         const existing = seenObjects.get(key);
-        if (existing) existing.sourceRecordIds.push(...competitor.sourceRecordIds);
-        else seenObjects.set(key, competitor);
+        if (existing) existing.sourceRecordIds.push(...group.sourceRecordIds);
+        else seenObjects.set(key, {
+          id: suggestedObjectId(projectId, group.name, group.host), projectId, role: group.host ? "competitor" : "pending_identity", name: group.name, domain: group.host, aliases: [],
+          sourceRecordIds: [...group.sourceRecordIds], selectedAt: now(), identityState: group.host ? "confirmed" : "pending", origin: "recognition",
+        });
       }
       for (const group of report.brandKeywordGroups) {
-        const keyword: WatchKeyword = {
+        if (copiedKeywordKeys.has(group.normalizedKeyword)) continue;
+        const existing = seenKeywords.get(group.normalizedKeyword);
+        if (existing) existing.sourceRecordIds.push(...group.sourceRecordIds);
+        else seenKeywords.set(group.normalizedKeyword, {
           id: suggestedKeywordId(projectId, group.normalizedKeyword), projectId, keyword: group.keyword, normalizedKeyword: group.normalizedKeyword,
-          sourceRecordIds: [...group.sourceRecordIds], selectedAt: now(), neutralEligible: true, neutralEligibilityReason: "eligible",
-        };
-        const existing = seenKeywords.get(keyword.normalizedKeyword);
-        if (existing) existing.sourceRecordIds.push(...keyword.sourceRecordIds);
-        else seenKeywords.set(keyword.normalizedKeyword, keyword);
+          sourceRecordIds: [...group.sourceRecordIds], selectedAt: now(), neutralEligible: true, neutralEligibilityReason: "eligible", origin: "recognition",
+        });
       }
     }
-    const objects = [target, ...seenObjects.values()];
-    for (const keyword of seenKeywords.values()) {
-      const eligibility = eligibleKeyword(keyword.keyword, objects);
-      keyword.neutralEligible = eligibility.eligible;
-      keyword.neutralEligibilityReason = eligibility.reason;
-    }
-    return { target, competitors: [...seenObjects.values()], keywords: [...seenKeywords.values()], sourceReportIds: reportRows.map((report) => report.reportId) };
+    const objects = [...seenObjects.values()];
+    const keywords = [...seenKeywords.values()];
+    applyEligibility(keywords, objects);
+    return { target, competitors: objects.filter((item) => item.role !== "target"), keywords, sourceReportIds: reportRows.map((report) => report.reportId), activeWatchSetId: active?.id || null };
   }
 
-  async createFromSuggestion(projectId: string, input: { objectIds?: string[]; keywordIds?: string[]; repetitions?: number }): Promise<WatchSet> {
+  async createFromSuggestion(projectId: string, input: WatchSetInput): Promise<WatchSet> {
     const project = await this.projects.get(projectId);
     if (!project.activeBaselineId) throw new Error("Save a monitoring configuration before saving a monitoring scope.");
     const baseline = await this.baselines.get(projectId, project.activeBaselineId);
     const existing = await this.store.listWatchSets(projectId);
     const active = existing.find((item) => item.status === "active");
-    let availableObjects: WatchObject[];
-    let availableKeywords: WatchKeyword[];
-    let target: WatchObject | undefined;
-    if (active) {
-      const copied = this.copyActiveScope(active, project);
-      availableObjects = copied.objects;
-      availableKeywords = copied.keywords;
-      target = availableObjects.find((item) => item.role === "target");
-    } else {
-      const suggestion = await this.suggest(projectId);
-      availableObjects = [suggestion.target, ...suggestion.competitors];
-      availableKeywords = suggestion.keywords;
-      target = suggestion.target;
+    const suggestion = await this.suggest(projectId);
+    const target = suggestion.target;
+    const requestedObjectIds = new Set(input.objectIds || suggestion.competitors.map((item) => item.id));
+    const requestedKeywordIds = new Set(input.keywordIds || suggestion.keywords.map((item) => item.id));
+    const objects = [target, ...suggestion.competitors.filter((item) => requestedObjectIds.has(item.id))];
+    const keywords = suggestion.keywords.filter((item) => requestedKeywordIds.has(item.id));
+    const objectKeys = new Set(objects.map((item) => objectKey(item.name, item.domain)));
+    for (const entry of input.competitors || []) {
+      const object = userCompetitor(projectId, entry);
+      const key = objectKey(object.name, object.domain);
+      if (objectKeys.has(key)) continue;
+      objectKeys.add(key);
+      objects.push(object);
     }
-    if (!target) throw new Error("The monitoring scope does not have a target object.");
-    const requestedObjectIds = new Set(input.objectIds || availableObjects.map((item) => item.id));
-    const requestedKeywordIds = new Set(input.keywordIds || availableKeywords.map((item) => item.id));
-    const objects = availableObjects.filter((item) => requestedObjectIds.has(item.id));
-    if (!objects.some((item) => item.id === target.id)) objects.unshift(target);
-    const keywords = availableKeywords.filter((item) => requestedKeywordIds.has(item.id));
+    const keywordKeys = new Set(keywords.map((item) => item.normalizedKeyword));
+    for (const entry of input.keywords || []) {
+      const keyword = userKeyword(projectId, entry);
+      if (keywordKeys.has(keyword.normalizedKeyword)) continue;
+      keywordKeys.add(keyword.normalizedKeyword);
+      keywords.push(keyword);
+    }
+    applyEligibility(keywords, objects);
     const repetitions = input.repetitions === undefined ? active?.repetitions || 1 : input.repetitions;
     if (!Number.isInteger(repetitions) || repetitions < 1) throw new Error("Sample repetitions must be a positive integer.");
     const watchSet: WatchSet = {
@@ -184,11 +238,6 @@ export class ProductWatchSetService {
       ? { ...object, name: project.brandName, domain: project.normalizedDomain, aliases: [...project.aliases], selectedAt: now() }
       : { ...object, aliases: [...object.aliases], sourceRecordIds: [...object.sourceRecordIds], selectedAt: now() });
     const keywords = active.keywords.map((keyword) => ({ ...keyword, sourceRecordIds: [...keyword.sourceRecordIds], selectedAt: now() }));
-    for (const keyword of keywords) {
-      const eligibility = eligibleKeyword(keyword.keyword, objects);
-      keyword.neutralEligible = eligibility.eligible;
-      keyword.neutralEligibilityReason = eligibility.reason;
-    }
     return { objects, keywords };
   }
 }

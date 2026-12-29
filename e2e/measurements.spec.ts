@@ -161,3 +161,27 @@ test("B11 isolates keyword series and retains gaps in explicitly synthetic chart
   await expect(chart.locator("tbody tr")).toHaveCount(3);
   await expect(chart.getByText("No data yet", { exact: true })).toBeVisible();
 });
+
+test("B12 fills a scope by hand when no recognition report named anything", async ({ page }) => {
+  await page.goto(measurementUrl());
+  const id = await createProject(page, "manual.example", "Manual");
+  await configure(page);
+  await page.getByRole("button", { name: "Save scope", exact: true }).click();
+  await expect(page.locator(".p5-modal .p5-emptyall")).toContainText("No recognition report exists for this project yet");
+  await page.locator("[data-role='scope-competitor-name']").fill("Typed Rival");
+  await page.locator("[data-role='scope-competitor-domain']").fill("https://www.typed.example/");
+  await page.getByRole("button", { name: "Add competitor", exact: true }).click();
+  await page.locator("[data-role='scope-keyword']").fill("workflow tools");
+  await page.getByRole("button", { name: "Add keyword", exact: true }).click();
+  await expect(page.locator(".p5-modal .p5-emptyall")).toHaveCount(0);
+  await page.getByRole("button", { name: "Save and confirm scope", exact: true }).click();
+  await expect(page.locator("[data-modal-backdrop]")).toHaveCount(0);
+  const payload = await (await page.request.get(`${baseUrl}/api/projects/${id}/watch-sets`)).json() as { watchSets: Array<{ status: string; objects: Array<{ name: string; domain: string | null; origin?: string }>; keywords: Array<{ keyword: string; origin?: string; neutralEligible: boolean }> }> };
+  const active = payload.watchSets.find((item) => item.status === "active");
+  expect(active?.objects.find((item) => item.name === "Typed Rival")).toMatchObject({ domain: "typed.example", origin: "user_entered" });
+  expect(active?.keywords).toEqual([expect.objectContaining({ keyword: "workflow tools", origin: "user_entered", neutralEligible: true })]);
+  await page.getByRole("button", { name: "Save scope", exact: true }).click();
+  await page.getByRole("button", { name: "New scope version", exact: true }).click();
+  await expect(page.locator("input[data-scope-keyword]")).toBeChecked();
+  await expect(page.getByRole("dialog").getByText("Typed Rival · typed.example", { exact: true })).toBeVisible();
+});

@@ -56,3 +56,15 @@ test("the back link is styled rather than bare text", () => {
   assert.ok(html.includes(".p5-back{"), "the back link has no styling of its own");
   assert.ok(html.includes(".p5-headline{"), "nothing separates the back link from the title");
 });
+
+test("the scope modal sends the picked and typed entries instead of an empty body", () => {
+  assert.equal(html.includes('"/watch-sets", { method: "POST", body: "{}" }'), false, "saving a scope still posts {}");
+  for (const hook of ["scopeBox(\"object\"", "scopeBox(\"keyword\"", "scope-add-competitor", "scope-add-keyword", "edit-watchset"]) {
+    assert.ok(html.includes(hook), `the scope modal lost ${hook}`);
+  }
+});
+
+test("an empty chart names the scope input it is missing", () => {
+  assert.ok(html.includes("no neutral keyword in scope"), "an empty chart no longer says it lacks a keyword");
+  assert.ok(html.includes("no competitor in scope"), "an empty gap chart no longer says it lacks a competitor");
+});
