@@ -8,11 +8,11 @@ Current, honest state of the tool. If something here matters to you, the issue t
 - `phase4-reports` fails against the current build. It drives the Current report screen, which belongs to the shell this app replaced. See [#199](https://github.com/ankit373/citegeo/issues/199).
 - `phase2-configuration` skips unless a provider key is set, because it is written against the live model catalogue.
 - The Docker image has not been rebuilt or verified since the brand assets changed.
-- Light mode is specified in `DESIGN.md` but not implemented. The generated HTML report still carries a light stylesheet that the dark rules below it fully override, so it is dead code.
+- The app has a light and dark toggle, but the generated HTML report does not. It follows the system setting only.
 
 ## Product limitations
 
-- There is no authentication. See [the security policy](../SECURITY.md) for what that means if you expose the port.
+- Authentication is optional and off unless `AUTH_PASSWORD` is set. It is one shared password, not accounts. See [the security policy](../SECURITY.md) for what that means if you expose the port.
 - A model recognising a domain you asked about is not evidence that it recommends that domain unprompted. The interface separates these, but the distinction is easy to lose when summarising results elsewhere.
 - Provider responses vary between identical runs. A single run is an observation, not a measurement. Treat a small number of runs as a baseline rather than a trend.
 - Analysis can fail on a response that was returned successfully. That is recorded as a failure, not as the brand being absent, and the two must not be read as the same thing.

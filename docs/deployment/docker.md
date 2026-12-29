@@ -4,7 +4,7 @@
 
 Images are published to `ghcr.io/ankit373/citegeo` for Linux amd64 and arm64. Each release is tagged `vX.Y.Z`, and `latest` follows the newest stable release. Pin a version from the [releases page](https://github.com/ankit373/citegeo/releases) for anything you upgrade deliberately; the commands below use `latest`.
 
-Set `OPENROUTER_API_KEY` in the host environment first, then run:
+Set at least one provider key in the host environment first. Any key listed in [`.env.example`](../../.env.example) works, such as `OPENROUTER_API_KEY`, `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`; pass each one you set with its own `-e`. Then run:
 
 ```bash
 docker pull ghcr.io/ankit373/citegeo:latest
@@ -15,7 +15,7 @@ docker run -d --name citegeo \
   ghcr.io/ankit373/citegeo:latest
 ```
 
-Open <http://localhost:8787>. The named volume `citegeo-data` survives recreating the container; [back up](../upgrade.md) before an upgrade. Never expose the workbench directly to the public internet; remote access needs authentication and TLS configured separately.
+Open <http://localhost:8787>. The named volume `citegeo-data` survives recreating the container; [back up](../upgrade.md) before an upgrade. Never expose the workbench directly to the public internet; remote access needs `AUTH_PASSWORD` set and TLS in front of the port (see [Remote access](#remote-access)).
 
 Scheduled monitoring needs an extra worker started, using the same data volume; this executes due tasks and incurs an API cost:
 
@@ -78,14 +78,17 @@ The page addresses are the [recognition workbench](http://127.0.0.1:8787/) and [
 
 ## BYOK and cost
 
-CiteGEO's current product uses OpenRouter BYOK. The key is read from the server's environment; it is never uploaded to a public demo site through a browser page. The user bears the model, search, and server costs; sponsorship never changes the measurement rules or results.
+CiteGEO runs on your own keys, for any of the providers listed in [`.env.example`](../../.env.example): OpenRouter, OpenAI, Anthropic, Gemini, Perplexity, DeepSeek, an OpenAI-compatible gateway, Azure OpenAI, Amazon Bedrock, Google Vertex AI, Databricks and watsonx. A key is read from the server's environment; it is never uploaded to a public demo site through a browser page. The user bears the model, search, and server costs; sponsorship never changes the measurement rules or results.
 
-[env.ts](../../src/config/env.ts)'s key lookup order:
+[env.ts](../../src/config/env.ts) reads each provider key in this order:
 
-1. `OPENROUTER_API_KEY`'s direct non-empty value, or the content of the file `OPENROUTER_API_KEY_FILE` points to.
-2. `OPENROUTER_KEY`'s direct non-empty value, or the content of the file `OPENROUTER_KEY_FILE` points to.
+1. The variable's direct non-empty value, for example `OPENAI_API_KEY`.
+2. The content of the file that the same name with a `_FILE` suffix points to, for example `OPENAI_API_KEY_FILE`. This works for every provider key, and for the Azure, Bedrock, Vertex, Databricks and watsonx settings such as `AZURE_OPENAI_ENDPOINT`.
+3. A key entered under Setup, stored encrypted in the data volume. Entering one needs `AUTH_PASSWORD` and `CREDENTIAL_KEY` set on the server, and reading it back needs the same `CREDENTIAL_KEY`.
 
-The project root's `.env` is loaded at process start and never overwrites an existing non-empty environment value. The container never automatically includes the host's `.env`; use environment injection or a read-only secret file instead. A key file that does not exist, cannot be read, or is empty still counts as a missing key.
+OpenRouter also accepts `OPENROUTER_KEY` after `OPENROUTER_API_KEY`, and Bedrock accepts `AWS_SECRET_ACCESS_KEY` after `AWS_BEDROCK_SECRET_ACCESS_KEY`.
+
+The project root's `.env` is loaded at process start and never overwrites an existing non-empty environment value. The container never automatically includes the host's `.env`; use environment injection or a read-only secret file instead. A key file that does not exist, cannot be read, or is empty falls through to the next step, and counts as a missing key when nothing is stored.
 
 To allow a real execution under an already-authorized budget, add this to the `docker run` above:
 
@@ -94,9 +97,21 @@ To allow a real execution under an already-authorized budget, add this to the `d
 --mount type=bind,source="$(pwd)/secrets/openrouter_api_key",target=/run/secrets/openrouter_api_key,readonly
 ```
 
-This snippet is an addition to the `docker run` command, not a separate command. The file must be prepared on the host by the person deploying it beforehand, with read permission restricted, and never committed to the repository. Never write a real key into a README, a screenshot, a log, or an image build argument.
+The same two lines work for any other provider: swap the variable name, for example `OPENAI_API_KEY_FILE`, and the file. This snippet is an addition to the `docker run` command, not a separate command. The file must be prepared on the host by the person deploying it beforehand, with read permission restricted, and never committed to the repository. Never write a real key into a README, a screenshot, a log, or an image build argument.
 
 Configuring a key does not automatically run recognition, but clicking run, retry, enabling a due task, or calling `/api/scheduler/due` can incur a cost. Initial recognition may automatically add one more request on truncation; a measurement's `costLimitUsd`/`tokenLimit` are not currently a fully enforced budget gate. See [limitations](../limitations.md) for detail; never treat the UI's request count as a guarantee of the account's total budget.
+
+## Remote access
+
+Authentication is optional and off unless `AUTH_PASSWORD` is set; see the [security policy](../../SECURITY.md). A container reachable from other machines should get three more variables:
+
+| Environment variable | Purpose |
+| --- | --- |
+| AUTH_PASSWORD | Turns on sign-in. Every route then needs a session, except `/health` and the few the login flow itself uses |
+| AUTH_SECRET | Signs session cookies. Generated fresh each boot when unset, so a restart signs everyone out |
+| CREDENTIAL_KEY | 32 bytes, base64 or hex. Needed to store keys entered under Setup; without it Setup refuses to store them |
+
+Pass them like any other variable, for example `-e AUTH_PASSWORD -e AUTH_SECRET -e CREDENTIAL_KEY`. They are read directly, with no `_FILE` form. This is one shared password, not accounts, and it does not add TLS: put a TLS proxy in front of the port.
 
 ## Data volume
 
@@ -251,6 +266,6 @@ The preview/rc path, a normal release event, and the default manual candidate pa
 
 Uploading an RC does not authorize creating a Git tag/release, a site deployment, or promotion to stable. This is still unreleased; see the release notes for the exact gates and what remains incomplete.
 
-The current product has no built-in authentication, TLS, or multi-user access control. The local commands bind the port to 127.0.0.1; a deployment reachable from outside needs to run behind a controlled network or an authenticating proxy, keeping the raw text and keys inside your own environment.
+Authentication is optional and off unless `AUTH_PASSWORD` is set, and there is no built-in TLS or multi-user access control. The local commands bind the port to 127.0.0.1; a deployment reachable from outside needs `AUTH_PASSWORD` set and a TLS proxy, or a controlled network, keeping the raw text and keys inside your own environment.
 
 </details>
