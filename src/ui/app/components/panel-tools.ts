@@ -26,6 +26,13 @@ export function filterSummary(outcome: FilterOutcome, query: string): string {
   return `${outcome.shown} of ${outcome.shown + outcome.hidden}`;
 }
 
+// Same formula guard as the server's csv.ts.
+function defused(text: string): string {
+  const first = text.charAt(0);
+  const risky = first === "=" || first === "+" || first === "-" || first === "@" || first === "\t" || first === "\r";
+  return risky && !Number.isFinite(Number(text)) ? `'${text}` : text;
+}
+
 /**
  * A row of cells becomes a row of the export, so what leaves is what was on
  * screen rather than a second reading of the data that can disagree with it.
@@ -34,7 +41,7 @@ export function filterSummary(outcome: FilterOutcome, query: string): string {
 // import that climbs out of it is a 404 in the browser. Pinned by a test.
 function csvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
-  const text = Array.isArray(value) ? value.join(" | ") : String(value);
+  const text = defused(Array.isArray(value) ? value.join(" | ") : String(value));
   const quote = text.includes(",") || text.includes("\"") || text.includes("\n") || text.includes("\r");
   return quote ? `"${text.split("\"").join("\"\"")}"` : text;
 }

@@ -30,3 +30,9 @@ test("a list cell is joined rather than rendered as an array literal", () => {
 test("an empty table still emits its header", () => {
   assert.equal(toCsv({ columns: ["a"], rows: [] }), "a\r\n");
 });
+
+test("a cell a spreadsheet would run as a formula is written as text", () => {
+  const rows = [["=HYPERLINK(\"http://x\")"], ["+1+2"], ["-2+3"], ["@SUM(A1)"], ["\tcmd"], ["-3"], ["+4.5"], ["a=b"]];
+  const lines = toCsv({ columns: ["x"], rows }).split("\r\n");
+  assert.deepEqual(lines.slice(1, -1), ["\"'=HYPERLINK(\"\"http://x\"\")\"", "'+1+2", "'-2+3", "'@SUM(A1)", "'\tcmd", "-3", "+4.5", "a=b"]);
+});
