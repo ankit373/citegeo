@@ -68,7 +68,7 @@ test("Rivals drops the first project's competitors when another project is opene
   await page.locator('.sidebar [data-page="brand-visibility"]').first().click();
   await expect(page.locator("[data-panel=\"rival-leaderboard\"]")).toContainText("Rival One");
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Blank"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Blank"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Blank"] || "");
   await expect(page.locator("[data-panel=\"rival-leaderboard\"]")).toHaveCount(0);
   await expect(page.locator(".view")).not.toContainText("Rival One");
@@ -78,7 +78,7 @@ test("Home drops the first project's board when another project is opened", asyn
   await page.goto(`${baseUrl}/?projectId=${projectIds["Acme"]}`);
   await expect(page.locator(".hero .scorebig")).toHaveText("75");
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Blank"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Blank"] || "");
   await expect(page.getByRole("heading", { level: 1, name: "Blank" })).toBeVisible();
   await expect(page.locator(".hero")).toHaveCount(0);
   await expect(page.locator(".mrow.mcols-step")).toHaveCount(3);
@@ -92,7 +92,7 @@ test("an open answers panel closes when another project is opened", async ({ pag
   await expect(page.locator("aside.panel .panel-body")).toBeVisible();
   expect(await page.evaluate(() => document.body.classList.contains("panel-open"))).toBe(true);
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Blank"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Blank"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Blank"] || "");
   await expect(page.locator("aside.panel")).toHaveAttribute("aria-hidden", "true");
   await expect(page.locator("aside.panel .panel-body")).toHaveCount(0);
@@ -113,7 +113,7 @@ test("a slow answer for the first project does not land on the second", async ({
   await page.locator('.sidebar [data-page="brand-visibility"]').first().click();
   await requested;
 
-  await page.selectOption("[data-testid=project-select]", projectIds["Blank"]);
+  await page.selectOption("[data-testid=project-select]", projectIds["Blank"] || "");
   await expect(page.getByTestId("project-select")).toHaveValue(projectIds["Blank"] || "");
 
   const answered = page.waitForResponse((response) => response.url().includes(`/api/projects/${projectIds["Acme"]}/prompt-insights`));

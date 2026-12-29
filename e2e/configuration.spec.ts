@@ -161,7 +161,7 @@ test("Configuration uses the real interface, the live catalogue, immutable basel
     const search = page.getByTestId("model-search");
     await search.evaluate((input) => input.setAttribute("data-caret-probe", "persistent"));
     await search.pressSequentially("openai");
-    const searchCaret = await search.evaluate((input) => ({ value: input.value, selectionStart: input.selectionStart, selectionEnd: input.selectionEnd, identity: input.getAttribute("data-caret-probe") }));
+    const searchCaret = await search.evaluate((input: HTMLInputElement) => ({ value: input.value, selectionStart: input.selectionStart, selectionEnd: input.selectionEnd, identity: input.getAttribute("data-caret-probe") }));
     expect(searchCaret).toEqual({ value: "openai", selectionStart: 6, selectionEnd: 6, identity: "persistent" });
     await page.getByTestId("model-search").fill("");
     const rows = await catalogRows(page);
@@ -247,7 +247,7 @@ test("Configuration uses the real interface, the live catalogue, immutable basel
       if (request.method() === "POST" && request.url().endsWith(`/api/projects/${alphaProjectId}/baselines`)) baselinePosts += 1;
     };
     page.on("request", countBaselinePosts);
-    const savingFeedbackMilliseconds = await firstSaveButton.evaluate((button) => new Promise<number>((resolve) => {
+    const savingFeedbackMilliseconds = await firstSaveButton.evaluate((button: HTMLElement) => new Promise<number>((resolve) => {
       const startedAt = performance.now();
       const observer = new MutationObserver(() => {
         const current = document.getElementById("save-monitoring-configuration");
@@ -354,7 +354,7 @@ test("Configuration uses the real interface, the live catalogue, immutable basel
     await page.getByTestId("model-search").fill(secondNativeModel);
     const selectedRow = page.getByTestId("catalog-model");
     await expect(selectedRow).toHaveCount(1);
-    const selectionFeedbackMilliseconds = await selectedRow.locator('input[type="checkbox"]').evaluate((input) => new Promise<number>((resolve) => {
+    const selectionFeedbackMilliseconds = await selectedRow.locator('input[type="checkbox"]').evaluate((input: HTMLElement) => new Promise<number>((resolve) => {
       const startedAt = performance.now();
       const observer = new MutationObserver(() => {
         const status = document.getElementById("models-status");
@@ -373,7 +373,7 @@ test("Configuration uses the real interface, the live catalogue, immutable basel
       if (request.method() === "PUT" && request.url().endsWith(`/api/projects/${alphaProjectId}/models`)) writes += 1;
     };
     page.on("request", countWrites);
-    const immediateState = await page.getByTestId("save-models").evaluate((button) => {
+    const immediateState = await page.getByTestId("save-models").evaluate((button: HTMLElement) => {
       button.click();
       button.click();
       return button.getAttribute("data-action-state");
