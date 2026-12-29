@@ -145,7 +145,7 @@ export function renderProductProjectAppHtml(): string {
   </aside>
   <script>
     const locationProjectId = new URL(window.location.href).searchParams.get("projectId") || "";
-    const state = { mode: "current", projects: [], currentProjects: [], selectedId: locationProjectId || localStorage.getItem("citegeo.product.projectId") || "", drawerSession: 0 };
+    const state = { mode: "current", projects: [], currentProjects: [], selectedId: locationProjectId || storedProjectId(), drawerSession: 0 };
     const element = (id) => document.getElementById(id);
     const html = (value) => String(value).split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;").split('"').join("&quot;").split("'").join("&#39;");
     const formatTime = (value) => new Date(value).toLocaleString();
@@ -154,7 +154,9 @@ export function renderProductProjectAppHtml(): string {
     function setDrawer(open) { document.body.classList.toggle("drawer-open", open); element("project-drawer").setAttribute("aria-hidden", String(!open)); }
     function openDrawer() { state.drawerSession += 1; setDrawer(true); }
     function closeDrawer() { state.drawerSession += 1; setDrawer(false); }
-    function setSelectedProject(projectId) { state.selectedId = projectId || ""; if (state.selectedId) localStorage.setItem("citegeo.product.projectId", state.selectedId); else localStorage.removeItem("citegeo.product.projectId"); const next = new URL(window.location.href); if (state.selectedId) next.searchParams.set("projectId", state.selectedId); else next.searchParams.delete("projectId"); window.history.replaceState({ projectId: state.selectedId }, "", next); }
+    function storedProjectId() { try { return localStorage.getItem("citegeo.product.projectId") || ""; } catch (error) { return ""; } }
+    function storeProjectId(id) { try { if (id) localStorage.setItem("citegeo.product.projectId", id); else localStorage.removeItem("citegeo.product.projectId"); } catch (error) { return; } }
+    function setSelectedProject(projectId) { state.selectedId = projectId || ""; storeProjectId(state.selectedId); const next = new URL(window.location.href); if (state.selectedId) next.searchParams.set("projectId", state.selectedId); else next.searchParams.delete("projectId"); window.history.replaceState({ projectId: state.selectedId }, "", next); }
     async function request(path, options) { const response = await fetch(path, options); const text = await response.text(); const body = text ? JSON.parse(text) : {}; if (!response.ok) throw new Error(body.error || "Request failed"); return body; }
     function listUrl() { if (state.mode === "archived") return "/api/projects?includeArchived=true"; if (state.mode === "deleted") return "/api/projects?includeDeleted=true"; return "/api/projects"; }
     function projectsForMode() { if (state.mode === "archived") return state.projects.filter((project) => project.status === "archived"); if (state.mode === "deleted") return state.projects.filter((project) => project.status === "deleted"); return state.projects.filter((project) => project.status === "draft" || project.status === "active"); }
