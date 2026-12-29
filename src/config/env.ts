@@ -10,6 +10,8 @@ const PROVIDER_ENV_KEYS: Record<string, string[]> = {
   gemini: ["GEMINI_API_KEY"],
   perplexity: ["PERPLEXITY_API_KEY"],
   deepseek: ["DEEPSEEK_API_KEY"],
+  mistral: ["MISTRAL_API_KEY"],
+  xai: ["XAI_API_KEY"],
   "openai-compatible": ["OPENAI_COMPATIBLE_API_KEY"],
   "azure-openai": ["AZURE_OPENAI_API_KEY"],
   bedrock: ["AWS_BEDROCK_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY"],

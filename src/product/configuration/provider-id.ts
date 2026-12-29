@@ -9,6 +9,8 @@ export type ProductProviderId =
   | "gemini"
   | "perplexity"
   | "deepseek"
+  | "mistral"
+  | "xai"
   | "azure-openai"
   | "openai-compatible"
   | "bedrock"
@@ -23,6 +25,8 @@ export const PRODUCT_PROVIDER_IDS: ProductProviderId[] = [
   "gemini",
   "perplexity",
   "deepseek",
+  "mistral",
+  "xai",
   "azure-openai",
   "openai-compatible",
   "bedrock",

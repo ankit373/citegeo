@@ -4,7 +4,8 @@ import { DirectProviderModelCatalog } from "../src/product/configuration/direct-
 import { INTEGRATIONS } from "../src/product/auth/integrations.js";
 import { PRODUCT_PROVIDER_IDS, isProductProviderId } from "../src/product/configuration/provider-id.js";
 import { PROVIDER_ACCESS, canCite, providerAccess } from "../src/product/configuration/provider-access.js";
-import { PROVIDER_DEFINITIONS } from "../src/providers/catalog.js";
+import { PROVIDER_DEFINITIONS, ProviderCatalog } from "../src/providers/catalog.js";
+import { resolveProviderKey } from "../src/config/env.js";
 import { providerStatuses } from "../src/product/configuration/provider-status.js";
 import type { ProductModelCatalog } from "../src/product/configuration/model-selection-schema.js";
 
@@ -138,6 +139,70 @@ test("a provider with no listing endpoint falls back to the models it declares",
       assert.ok(models.every((row) => row.nativeWebSearchSupported));
     },
   ));
+});
+
+test("a Mistral listing keeps only the models that answer chat", async () => {
+  await withKey("MISTRAL_API_KEY", "test-key", () => withFetch(
+    (async () => json({
+      object: "list",
+      data: [
+        { id: "mistral-small-latest", name: "Mistral Small", created: 1767225600, capabilities: { completion_chat: true } },
+        { id: "mistral-embed", name: null, created: 1767225600, capabilities: { completion_chat: false, embedding: true } },
+        { id: "codestral-fim", capabilities: { completion_chat: false, completion_fim: true } },
+      ],
+    })) as unknown as typeof fetch,
+    async () => {
+      const models = await new DirectProviderModelCatalog("mistral").list();
+      assert.deepEqual(models.map((row) => row.modelId), ["mistral-small-latest"]);
+      assert.equal(models[0]?.displayName, "Mistral Small");
+      assert.equal(models[0]?.releasedAt, "2026-01-01T00:00:00.000Z");
+      assert.equal(models[0]?.source, "provider_catalog");
+      assert.equal(models[0]?.nativeWebSearchSupported, false);
+    },
+  ));
+});
+
+test("an xAI listing is read from its language models, with no web search claimed", async () => {
+  await withKey("XAI_API_KEY", "test-key", () => withFetch(
+    (async () => json({ models: [{ id: "grok-4.3", created: 1767225600, output_modalities: ["text"] }] })) as unknown as typeof fetch,
+    async () => {
+      const models = await new DirectProviderModelCatalog("xai").list();
+      assert.deepEqual(models.map((row) => row.modelId), ["grok-4.3"]);
+      assert.equal(models[0]?.nativeWebSearchSupported, false);
+    },
+  ));
+});
+
+test("a Mistral or xAI key is only ever sent to its own provider", async () => {
+  const keys: Record<string, string> = { MISTRAL_API_KEY: "mistral-key", XAI_API_KEY: "xai-key", OPENAI_API_KEY: "openai-key", DEEPSEEK_API_KEY: "deepseek-key" };
+  const previous = Object.fromEntries(Object.keys(keys).map((name) => [name, process.env[name]]));
+  Object.assign(process.env, keys);
+  const seen: Array<{ host: string; auth: string | null }> = [];
+  const stub = (async (url: unknown, init?: RequestInit) => {
+    seen.push({ host: new URL(String(url)).host, auth: new Headers(init?.headers).get("Authorization") });
+    if (String(url).endsWith("/chat/completions")) return json({ choices: [{ finish_reason: "stop", message: { content: "ok" } }] });
+    return json({ data: [], models: [] });
+  }) as unknown as typeof fetch;
+  try {
+    await withFetch(stub, async () => {
+      const catalog = new ProviderCatalog();
+      for (const providerId of ["mistral", "xai"] as const) {
+        await new DirectProviderModelCatalog(providerId).list();
+        await catalog.get(providerId).run({ prompt: "hi", model: "m", apiKey: resolveProviderKey(providerId), maxTokens: 10, temperature: 0, webSearchEnabled: false });
+      }
+    });
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+  assert.deepEqual(seen, [
+    { host: "api.mistral.ai", auth: "Bearer mistral-key" },
+    { host: "api.mistral.ai", auth: "Bearer mistral-key" },
+    { host: "api.grok.com", auth: "Bearer xai-key" },
+    { host: "api.grok.com", auth: "Bearer xai-key" },
+  ]);
 });
 
 test("an unreachable catalogue leaves every provider listed and none runnable", async () => {

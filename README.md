@@ -195,7 +195,7 @@ nothing anywhere except to the model APIs you configure.
 
 | | |
 | :--- | :--- |
-| **Providers** | OpenRouter, OpenAI, Anthropic, Gemini, Perplexity, DeepSeek, Azure OpenAI, Amazon Bedrock, Google Vertex AI, Databricks, IBM watsonx.ai, and any OpenAI-compatible endpoint including a local gateway. |
+| **Providers** | OpenRouter, OpenAI, Anthropic, Gemini, Perplexity, DeepSeek, Mistral, xAI, Azure OpenAI, Amazon Bedrock, Google Vertex AI, Databricks, IBM watsonx.ai, and any OpenAI-compatible endpoint including a local gateway. |
 | **Web search, stated per model** | Per-model web search with the real execution conditions stored beside the result. Offline and web-enabled answers are never averaged together. |
 | **Integrations** | Google Search Console, Google Analytics 4, Ahrefs, Semrush, and GitHub for opening a pull request with the fixes against your own site repository. Ahrefs and Semrush are explicitly labelled as third-party estimates, never as GA4 traffic. |
 | **Storage** | Disk, anything S3-compatible (AWS, Cloudflare R2, Google Cloud Storage, MinIO, Spaces, Backblaze B2) or Azure Blob. A connection counts as connected only once it has written, read back, listed and deleted a probe object. |
@@ -253,7 +253,7 @@ or merely listed). Every figure links to the answers it was computed from.
 ### Which AI models can it track?
 
 Any model reachable through OpenRouter, the OpenAI, Anthropic, Google Gemini,
-Perplexity and DeepSeek APIs, or through a cloud account you already hold:
+Perplexity, DeepSeek, Mistral and xAI APIs, or through a cloud account you already hold:
 Azure OpenAI, Amazon Bedrock, Google Vertex AI, Databricks model serving and
 IBM watsonx.ai. Any OpenAI-compatible endpoint works too, including a local
 gateway.
