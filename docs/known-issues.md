@@ -4,9 +4,8 @@ Current, honest state of the tool. If something here matters to you, the issue t
 
 ## Verification gaps
 
-- No Playwright browser suite runs in CI, so a broken click path still ships green. See [#84](https://github.com/ankit373/citegeo/issues/84).
-- `phase4-reports` fails against the current build. It drives the Current report screen, which belongs to the shell this app replaced. See [#199](https://github.com/ankit373/citegeo/issues/199).
-- `phase2-configuration` skips unless a provider key is set, because it is written against the live model catalogue.
+- The `reports` browser suite skips B07, which reads an archive from a real-provider recognition run that is not in the repository.
+- The `configuration` browser suite skips unless a provider key is set, because it is written against the live model catalogue.
 - The Docker image has not been rebuilt or verified since the brand assets changed.
 - The app has a light and dark toggle, but the generated HTML report does not. It follows the system setting only.
 
