@@ -12,6 +12,8 @@ import { ProductMeasurementRunService } from "../src/product/measurements/measur
 import { ProductMeasurementFileStore } from "../src/product/measurements/measurement-store.js";
 import { measurementPoint, ProductMeasurementStatsService, relativeKeywordWeight } from "../src/product/measurements/measurement-stats.js";
 import { ProductWatchSetService } from "../src/product/measurements/watchset-service.js";
+import { handleMeasurementApi } from "../src/product/measurements/measurement-http.js";
+import type { RecognitionReport } from "../src/product/reports/report-schema.js";
 import { DOMAIN_PROTOCOL_ID, KEYWORD_PROTOCOL_ID, type WatchSet } from "../src/product/measurements/measurement-schema.js";
 import { DOMAIN_RECOGNITION_SCHEMA_HASH } from "../src/product/recognition/recognition-prompt.js";
 import { ProductRecognitionFileStore } from "../src/product/recognition/recognition-store.js";
@@ -376,5 +378,98 @@ test("monitoring tasks persist previews, lifecycle transitions, and model scope 
     const removed = await fixture.schedules.remove(project.id, task.id);
     assert.equal(removed.status, "deleted");
     assert.equal((await fixture.schedules.get(project.id, task.id)).status, "deleted");
+  });
+});
+
+function reportNaming(competitors: Array<{ name: string; host: string | null }>, keywords: string[]): RecognitionReport {
+  return {
+    reportId: "report-later", generatedAt: "2026-09-08T00:00:00.000Z",
+    competitorGroups: competitors.map((item, index) => ({ id: `group-${index}`, name: item.name, host: item.host, identity: "confirmed_exact", groupingRule: "test", sourceRecordIds: [`record-${index}`], cells: [] })),
+    brandKeywordGroups: keywords.map((keyword, index) => ({ id: `kw-${index}`, keyword, normalizedKeyword: keyword.toLocaleLowerCase(), sourceRecordIds: [`kw-record-${index}`], cells: [] })),
+  } as unknown as RecognitionReport;
+}
+
+function watchSetsReading(fixture: Fixture, report: RecognitionReport | null): ProductWatchSetService {
+  const recognition = { listRuns: async () => report ? [{ id: "recognition-run" }] : [] } as unknown as ProductRecognitionFileStore;
+  const reports = { list: async () => report ? [report] : [] } as unknown as RecognitionReportFileStore;
+  return new ProductWatchSetService(fixture.projects, fixture.baselines, fixture.store, recognition, reports);
+}
+
+async function bareProject(fixture: Fixture, domain: string) {
+  const project = await fixture.projects.createDraft({ primaryDomain: domain, name: domain, defaultLanguage: "en" });
+  await fixture.selections.replace(project.id, [{ modelId: "phase5/off", webSearchMode: "off" }]);
+  await fixture.baselines.create(project.id);
+  return project;
+}
+
+test("a scope with no recognition groups takes competitors and keywords entered by hand", async () => {
+  await withFixture(async (fixture) => {
+    const project = await bareProject(fixture, "target.example");
+    const watchSets = watchSetsReading(fixture, null);
+    const watchSet = await watchSets.createFromSuggestion(project.id, {
+      competitors: [{ name: " Rival Product ", domain: "https://www.Rival.example/pricing" }, { name: "Unknown Rival" }],
+      keywords: ["workflow automation", "Rival Product pricing"],
+    });
+    const rival = watchSet.objects.find((item) => item.name === "Rival Product");
+    const unknown = watchSet.objects.find((item) => item.name === "Unknown Rival");
+    assert.ok(watchSet.objects.some((item) => item.id === watchSet.targetObjectId && item.role === "target"));
+    assert.deepEqual([rival?.domain, rival?.role, rival?.identityState, rival?.origin, rival?.sourceRecordIds], ["rival.example", "competitor", "confirmed", "user_entered", []]);
+    assert.deepEqual([unknown?.domain, unknown?.role, unknown?.identityState], [null, "pending_identity", "pending"]);
+    const neutral = watchSet.keywords.find((item) => item.keyword === "workflow automation");
+    const named = watchSet.keywords.find((item) => item.keyword === "Rival Product pricing");
+    assert.deepEqual([neutral?.neutralEligible, neutral?.origin, neutral?.sourceRecordIds], [true, "user_entered", []]);
+    assert.deepEqual([named?.neutralEligible, named?.neutralEligibilityReason], [false, "contains_monitored_identity"]);
+  });
+});
+
+test("entries typed by hand are checked like suggestions and rejected when empty", async () => {
+  await withFixture(async (fixture) => {
+    const project = await bareProject(fixture, "target.example");
+    const watchSets = watchSetsReading(fixture, null);
+    await assert.rejects(watchSets.createFromSuggestion(project.id, { keywords: ["   "] }), (error: Error) => error.message.includes("scope keyword cannot be empty"));
+    await assert.rejects(watchSets.createFromSuggestion(project.id, { competitors: [{ name: "Rival", domain: "http://" }] }), (error: Error) => error.message.includes("not a domain"));
+    const watchSet = await watchSets.createFromSuggestion(project.id, { keywords: ["target.example review", "Workflow", "workflow "] });
+    assert.deepEqual(watchSet.keywords.map((item) => [item.normalizedKeyword, item.neutralEligible]), [["target.example review", false], ["workflow", true]]);
+  });
+});
+
+test("a follow-up scope keeps its ids and offers what newer recognition reports found", async () => {
+  await withFixture(async (fixture) => {
+    const { project, watchSet: active } = await ready(fixture, "target.example", [{ modelId: "phase5/off", webSearchMode: "off" }]);
+    const watchSets = watchSetsReading(fixture, reportNaming([{ name: "Rival Product", host: "rival.example" }, { name: "Newcomer", host: "newcomer.example" }], ["workflow", "reporting"]));
+    const suggestion = await watchSets.suggest(project.id);
+    assert.equal(suggestion.activeWatchSetId, active.id);
+    assert.equal(suggestion.target.id, "object-target");
+    assert.deepEqual(suggestion.competitors.map((item) => item.name), ["Rival Product", "Newcomer"]);
+    assert.equal(suggestion.competitors[0]?.id, "object-rival");
+    assert.deepEqual(suggestion.keywords.map((item) => item.id).slice(0, 1), ["keyword-workflow"]);
+    const next = await watchSets.createFromSuggestion(project.id, { competitors: [{ name: "Typed Rival", domain: "typed.example" }] });
+    assert.deepEqual(next.objects.slice(1).map((item) => item.name), ["Rival Product", "Newcomer", "Typed Rival"]);
+    assert.deepEqual(next.objects.slice(0, 2).map((item) => item.id), ["object-target", "object-rival"]);
+    assert.deepEqual(next.keywords.map((item) => item.keyword), ["workflow", "reporting"]);
+    assert.equal(next.keywords[0]?.id, "keyword-workflow");
+    const newcomer = suggestion.competitors.find((item) => item.name === "Newcomer");
+    const trimmed = await watchSets.createFromSuggestion(project.id, { objectIds: [newcomer?.id || ""], keywordIds: ["keyword-workflow"] });
+    assert.deepEqual(trimmed.objects.map((item) => item.id), ["object-target", newcomer?.id]);
+    assert.deepEqual(trimmed.keywords.map((item) => item.id), ["keyword-workflow"]);
+  });
+});
+
+test("the scope API accepts entries typed by hand and rejects malformed ones", async () => {
+  await withFixture(async (fixture) => {
+    const project = await bareProject(fixture, "target.example");
+    const sent: Array<{ status: number; body: unknown }> = [];
+    const call = (body: Record<string, unknown>) => handleMeasurementApi({
+      method: "POST", route: ["api", "projects", project.id, "watch-sets"], readJson: async () => body, send: (status, value) => { sent.push({ status, body: value }); },
+      projects: fixture.projects, watchSets: fixture.watchSets, measurements: fixture.measurements, stats: fixture.stats,
+    });
+    await call({ competitors: [{ name: "Rival", domain: "rival.example" }], keywords: ["workflow"] });
+    const created = sent.at(-1)?.body as { watchSet: WatchSet };
+    assert.equal(sent.at(-1)?.status, 201);
+    assert.deepEqual(created.watchSet.objects.map((item) => item.role), ["target", "competitor"]);
+    await call({ competitors: ["Rival"] });
+    assert.equal(sent.at(-1)?.status, 422);
+    await call({ keywords: [""] });
+    assert.equal(sent.at(-1)?.status, 422);
   });
 });

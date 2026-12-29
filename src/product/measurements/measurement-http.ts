@@ -1,7 +1,7 @@
 import type { ProductProjectService } from "../projects/project-service.js";
 import type { ProductMeasurementRunService } from "./measurement-service.js";
 import type { ProductMeasurementStatsService } from "./measurement-stats.js";
-import type { ProductWatchSetService } from "./watchset-service.js";
+import type { ManualCompetitor, ProductWatchSetService } from "./watchset-service.js";
 
 type Sender = (status: number, body: unknown) => void;
 type Reader = () => Promise<Record<string, unknown>>;
@@ -9,6 +9,18 @@ type Reader = () => Promise<Record<string, unknown>>;
 function listOfText(value: unknown): string[] | undefined {
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) return undefined;
   return value as string[];
+}
+
+function competitorList(value: unknown): ManualCompetitor[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const entries: ManualCompetitor[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") return undefined;
+    const { name, domain } = item as Record<string, unknown>;
+    if (typeof name !== "string" || (domain !== undefined && domain !== null && typeof domain !== "string")) return undefined;
+    entries.push({ name, domain: typeof domain === "string" ? domain : null });
+  }
+  return entries;
 }
 
 function numberValue(value: unknown): number | undefined { return typeof value === "number" ? value : undefined; }
@@ -44,10 +56,17 @@ export async function handleMeasurementApi(input: {
         const objectIds = listOfText(body.objectIds);
         const keywordIds = listOfText(body.keywordIds);
         const repetitions = numberValue(body.repetitions);
+        const competitors = competitorList(body.competitors);
+        const keywords = listOfText(body.keywords);
+        if ((body.competitors !== undefined && !competitors) || (body.keywords !== undefined && !keywords)) {
+          return send(422, { code: "measurement_invalid", error: "Scope competitors must be { name, domain } entries and keywords a list of text." }), true;
+        }
         return send(201, {
           watchSet: await watchSets.createFromSuggestion(projectId, {
             ...(objectIds ? { objectIds } : {}),
             ...(keywordIds ? { keywordIds } : {}),
+            ...(competitors ? { competitors } : {}),
+            ...(keywords ? { keywords } : {}),
             ...(repetitions === undefined ? {} : { repetitions }),
           }),
         }), true;

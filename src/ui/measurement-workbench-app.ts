@@ -7,7 +7,7 @@ const measurementWorkbenchScript = String.raw`<script>
   const mount = document.getElementById("app");
   if (!mount) return;
   window.__citegeoPhase5Active = true;
-  const state = { projects: [], projectId: "", project: null, configuration: null, selections: [], catalog: [], watchSets: [], watchSet: null, runs: [], tasks: [], snapshot: null, detail: [], modal: "", error: "", loading: false, activeNav: "p5-overview", discoveryMetric: "brand_name_mention", associationMetric: "keyword_association_coverage", objectId: "", keywordId: "", showHistoricalModels: false, timeRange: "all", sourceFilter: "all", searchFilter: "all", schedulePreview: [], scheduleTaskId: "", taskPreview: {}, deleteTaskId: "", suggestion: null };
+  const state = { projects: [], projectId: "", project: null, configuration: null, selections: [], catalog: [], watchSets: [], watchSet: null, runs: [], tasks: [], snapshot: null, detail: [], modal: "", error: "", loading: false, activeNav: "p5-overview", discoveryMetric: "brand_name_mention", associationMetric: "keyword_association_coverage", objectId: "", keywordId: "", showHistoricalModels: false, timeRange: "all", sourceFilter: "all", searchFilter: "all", schedulePreview: [], scheduleTaskId: "", taskPreview: {}, deleteTaskId: "", suggestion: null, scopeEditing: false, scopeExcluded: {}, scopeAdded: { competitors: [], keywords: [] } };
   const colors = ["#6B8CAE", "#8B7FBF", "#B98A5E", "#6FA88A", "#A6748F", "#7A94A0"];
   const esc = (value) => String(value == null ? "" : value).split("").map((item) => item === "&" ? "&amp;" : item === "<" ? "&lt;" : item === ">" ? "&gt;" : item === '"' ? "&quot;" : item === "'" ? "&#39;" : item).join("");
   const encoded = (value) => encodeURIComponent(value);
@@ -164,19 +164,29 @@ const measurementWorkbenchScript = String.raw`<script>
     return '<article class="p5-chart"><div class="p5-charthead"><div><h3>' + esc(definition[1]) + '</h3><p class="p5-formula">Object or keyword: ' + esc(context) + '</p><p class="p5-formula">Evidence: ' + esc(definition[2]) + '</p><p class="p5-formula">Formula: ' + esc(definition[3]) + '</p><p class="p5-formula">Each line is one fixed model, actual web search mode and probe fingerprint. Each point is one real run. Hover or focus a point for the full statistics.</p></div>' + controlsFor(definition) + '</div><svg viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="' + esc(definition[1]) + 'Data point"><line class="p5-axis" x1="' + left + '" x2="' + (width - right) + '" y1="' + (height - bottom) + '" y2="' + (height - bottom) + '"></line><line class="p5-axis" x1="' + left + '" x2="' + (width - right) + '" y1="' + ((height - bottom + top) / 2) + '" y2="' + ((height - bottom + top) / 2) + '"></line><line class="p5-axis" x1="' + left + '" x2="' + (width - right) + '" y1="' + top + '" y2="' + top + '"></line>' + lines + dots + labels + '</svg><div class="p5-legend">' + series.map((item) => item.legend).join("") + '<span>Click a point to see its component data and the raw answer</span></div><details class="p5-table-detail"><summary>View chart data</summary><table class="p5-table"><thead><tr><th>Time</th><th>Model</th><th>Execution mode</th><th>Result</th><th>Hits / analyzable</th><th>Scheduled</th><th>Failed or excluded</th><th>Coverage</th></tr></thead><tbody>' + rows + '</tbody></table></details></article>';
   };
   const hasPoints = (definition) => pointList(definition[0]).some((item) => item.value !== null);
+  const missingInput = (definition) => {
+    const scope = state.watchSet;
+    if (!scope || definition[4] === "domain") return "";
+    if (!scope.keywords.some((item) => item.neutralEligible)) return "no neutral keyword in scope";
+    if (definition[4] !== "gap") return "";
+    const competitors = scope.objects.filter((item) => item.role !== "target");
+    if (!competitors.length) return "no competitor in scope";
+    return competitors.some((item) => item.role === "competitor" && item.identityState === "confirmed") ? "" : "no competitor with a domain in scope";
+  };
+  const waitingLabel = (definition) => esc(definition[1]) + (missingInput(definition) ? " (" + esc(missingInput(definition)) + ")" : "");
   const chartSection = () => {
     const definitions = metricDefinitions();
     const ready = definitions.filter(hasPoints);
     if (!ready.length) {
-      return '<div class="p5-empty p5-emptyall"><strong>No measurements yet</strong>' + (state.watchSet ? "The scope is saved. Each chart fills in once a recognition test has produced matching probe runs." : "Save a scope, then run a recognition test.") + ' These ' + definitions.length + ' charts read saved evidence only.<ul class="p5-metriclist">' + definitions.map((definition) => '<li>' + esc(definition[1]) + '</li>').join("") + '</ul></div>';
+      return '<div class="p5-empty p5-emptyall"><strong>No measurements yet</strong>' + (state.watchSet ? "The scope is saved. Each chart fills in once a recognition test has produced matching probe runs." : "Save a scope, then run a recognition test.") + ' These ' + definitions.length + ' charts read saved evidence only.<ul class="p5-metriclist">' + definitions.map((definition) => '<li>' + waitingLabel(definition) + '</li>').join("") + '</ul></div>';
     }
     const waiting = definitions.filter((definition) => !hasPoints(definition));
-    return ready.map(chart).join("") + (waiting.length ? '<div class="p5-empty">Still waiting on data: ' + waiting.map((definition) => esc(definition[1])).join(' \u00b7 ') + '</div>' : "");
+    return ready.map(chart).join("") + (waiting.length ? '<div class="p5-empty">Still waiting on data: ' + waiting.map(waitingLabel).join(' \u00b7 ') + '</div>' : "");
   };
   const metricCards = () => metricDefinitions().slice(0, 4).some(hasPoints) ? metricDefinitions().slice(0, 4).map((definition) => {
     const values = pointList(definition[0]).filter((item) => item.value !== null);
     const latest = values[values.length - 1];
-    return '<article class="p5-card"><span>' + esc(definition[1]) + '</span><strong>' + (latest ? latest.numerator + ' / ' + latest.denominator : "No data yet") + '</strong><small class="p5-status">' + (latest ? esc(formattedValue(latest)) + " · " : "") + esc(definition[3]) + '</small></article>';
+    return '<article class="p5-card"><span>' + esc(definition[1]) + '</span><strong>' + (latest ? latest.numerator + ' / ' + latest.denominator : esc(missingInput(definition) ? "Needs input: " + missingInput(definition) : "No data yet")) + '</strong><small class="p5-status">' + (latest ? esc(formattedValue(latest)) + " · " : "") + esc(definition[3]) + '</small></article>';
   }).join("") : '<article class="p5-card p5-cardwide"><strong>Nothing measured yet</strong><small class="p5-status">Headline numbers appear after the first completed run.</small></article>';
   const runSummary = () => {
     const run = state.runs[0];
@@ -185,7 +195,7 @@ const measurementWorkbenchScript = String.raw`<script>
     return '<table class="p5-table"><thead><tr><th>Model</th><th>Web search mode</th><th>Status</th><th>Probe</th></tr></thead><tbody>' + models + '</tbody></table>';
   };
   const watchSetSummary = () => {
-    if (!state.watchSet) return '<div class="p5-empty">No scope saved yet. A scope only uses candidate objects and keywords from the saved recognition profile. Objects without a clear identity are not tested on their own domain.</div>';
+    if (!state.watchSet) return '<div class="p5-empty">No scope saved yet. A scope holds the target plus the competitors and keywords you check or add. Objects without a domain are not tested on their own domain.</div>';
     return '<div><p class="p5-muted">Current version v' + state.watchSet.version + ' · ' + state.watchSet.repetitions + '  repeats · once fixed, past runs are never rewritten.</p><div>' + state.watchSet.objects.map((item) => '<span class="p5-tag">' + esc(item.name) + (item.domain ? " · " + esc(item.domain) : " · Identity to confirm") + '</span>').join("") + '</div><div>' + state.watchSet.keywords.map((item) => '<span class="p5-tag">' + esc(item.keyword) + (item.neutralEligible ? "" : " · Not used in neutral tests") + '</span>').join("") + '</div>' + scopeLimits(state.watchSet.objects.filter((item) => item.role === "competitor").length, state.watchSet.keywords.length).map((line) => '<p class="p5-muted" style="margin-top:10px">' + esc(line) + '</p>').join("") + '</div>';
   };
   const scopeControls = () => state.watchSet ? '<section class="p5-section"><div class="p5-charthead"><div><h2>View scope</h2><p class="p5-muted">Filtering only reads saved evidence and sends no model requests. Managing models changes later runs; this only controls the legend.</p></div><label class="p5-check"><input type="checkbox" data-role="historical-models" ' + (state.showHistoricalModels ? "checked" : "") + '>Show retired models</label></div><div class="p5-row"><label>Object<select class="p5-select" data-role="measurement-object">' + state.watchSet.objects.map((item) => '<option value="' + esc(item.id) + '" ' + (item.id === (selectedObject()?.id || "") ? "selected" : "") + '>' + esc(item.name) + (item.domain ? " · " + esc(item.domain) : " · Missing domain") + '</option>').join("") + '</select></label><label>Neutral keyword<select class="p5-select" data-role="measurement-keyword" ' + (state.watchSet.keywords.some((item) => item.neutralEligible) ? "" : "disabled") + '>' + (state.watchSet.keywords.some((item) => item.neutralEligible) ? "" : "<option>No keyword in scope</option>") + state.watchSet.keywords.filter((item) => item.neutralEligible).map((item) => '<option value="' + esc(item.id) + '" ' + (item.id === (selectedKeyword()?.id || "") ? "selected" : "") + '>' + esc(item.keyword) + '</option>').join("") + '</select></label><label>Time range<select class="p5-select" data-role="measurement-range"><option value="all" ' + (state.timeRange === "all" ? "selected" : "") + '>All time</option><option value="7" ' + (state.timeRange === "7" ? "selected" : "") + '>Last 7 days</option><option value="30" ' + (state.timeRange === "30" ? "selected" : "") + '>Last 30 days</option><option value="90" ' + (state.timeRange === "90" ? "selected" : "") + '>Last 90 days</option></select></label><label>Execution mode<select class="p5-select" data-role="measurement-search"><option value="all" ' + (state.searchFilter === "all" ? "selected" : "") + '>All web search modes</option><option value="off" ' + (state.searchFilter === "off" ? "selected" : "") + '>Offline</option><option value="provider_native" ' + (state.searchFilter === "provider_native" ? "selected" : "") + '>Provider Native web search</option></select></label><label>Data source<select class="p5-select" data-role="measurement-source"><option value="all" ' + (state.sourceFilter === "all" ? "selected" : "") + '>Manual and scheduled</option><option value="manual" ' + (state.sourceFilter === "manual" ? "selected" : "") + '>Run manually</option><option value="scheduled" ' + (state.sourceFilter === "scheduled" ? "selected" : "") + '>Scheduled run</option></select></label></div></section>' : "";
@@ -219,19 +229,39 @@ const measurementWorkbenchScript = String.raw`<script>
   };
   const scopeInventory = () => {
     const suggestion = state.suggestion;
-    if (!suggestion) return '<p class="p5-muted">The candidate list could not be read, so there is nothing to confirm yet.</p>';
-    const competitors = suggestion.competitors.length;
-    const keywords = suggestion.keywords.length;
-    const reports = suggestion.sourceReportIds.length;
-    const inventory = '<p class="p5-muted">Saving this scope stores one target, ' + plural(competitors, "competitor") + ' and ' + plural(keywords, "keyword") + ', taken from ' + plural(reports, "recognition report") + '. Candidates only ever come from those reports, and competitor domains are never guessed.</p>';
+    const added = state.scopeAdded;
+    const competitors = (suggestion ? suggestion.competitors.length : 0) + added.competitors.length;
+    const keywords = (suggestion ? suggestion.keywords.length : 0) + added.keywords.length;
+    const reports = suggestion ? suggestion.sourceReportIds.length : 0;
+    const source = suggestion
+      ? 'Suggestions come from ' + plural(reports, "recognition report") + (suggestion.activeWatchSetId ? ' and the current scope, whose entries keep their ids so past series stay comparable' : '') + '.'
+      : 'The suggestion list could not be read, so only entries you add are available.';
+    const inventory = '<p class="p5-muted">Saving stores the target plus every competitor and keyword checked below. ' + source + ' Competitor domains are never guessed: add a competitor yourself and leave the domain empty if you do not know it.</p>';
     const limits = scopeLimits(competitors, keywords);
     if (!limits.length) return inventory;
     const cause = reports === 0
-      ? "No recognition report exists for this project yet, so there is nothing to draw candidates from."
-      : "The " + plural(reports, "report") + " read here named none.";
+      ? "No recognition report exists for this project yet, so there is nothing to draw candidates from. Add entries below."
+      : "The " + plural(reports, "report") + " read here named none. Add entries below.";
     return inventory + '<div class="p5-empty p5-emptyall"><strong>This scope cannot fill every chart</strong>' + limits.map((line) => esc(line)).join(" ") + " " + esc(cause) + "</div>";
   };
-  const watchsetModal = () => state.watchSet ? modalShell('<div class="p5-modal" role="dialog" aria-modal="true">' + modalHeader("Current scope") + '<p class="p5-muted">The current scope is saved. Historical evidence for models, keywords and objects stays in its original version. A configuration change requires a new scope version.</p>' + watchSetSummary() + '<div class="p5-actions">' + requestButton("Close", "close") + "</div></div>") : modalShell('<div class="p5-modal" role="dialog" aria-modal="true">' + modalHeader("Save scope") + scopeInventory() + '<div class="p5-actions">' + requestButton("Cancel", "close") + requestButton("Save and confirm scope", "create-watchset", true) + "</div></div>");
+  const scopeEntryKey = (name, domain) => String(name || "").trim().toLowerCase() + ":" + String(domain || "").trim().toLowerCase();
+  const objectLabel = (item) => item.name + (item.domain ? " · " + item.domain : " · Identity to confirm");
+  const scopeBox = (kind, item, label) => '<label class="p5-check"><input type="checkbox" data-scope-' + kind + '="' + esc(item.id) + '" ' + (state.scopeExcluded[item.id] ? "" : "checked") + '><span>' + esc(label) + '</span></label>';
+  const removeButton = (label, action) => '<button type="button" class="btn" aria-label="Remove ' + esc(label) + '" data-action="' + esc(action) + '">Remove</button>';
+  const scopePicker = () => {
+    const suggestion = state.suggestion;
+    const added = state.scopeAdded;
+    const competitorBoxes = suggestion ? suggestion.competitors.map((item) => scopeBox("object", item, objectLabel(item))).join("") : "";
+    const keywordBoxes = suggestion ? suggestion.keywords.map((item) => scopeBox("keyword", item, item.keyword + (item.neutralEligible ? "" : " · Not used in neutral tests"))).join("") : "";
+    const addedCompetitors = added.competitors.map((item, index) => '<span class="p5-tag">' + esc(objectLabel(item)) + " " + removeButton(item.name, "scope-drop-competitor:" + index) + "</span>").join("");
+    const addedKeywords = added.keywords.map((item, index) => '<span class="p5-tag">' + esc(item) + " " + removeButton(item, "scope-drop-keyword:" + index) + "</span>").join("");
+    return '<h3 style="margin-top:16px">Competitors</h3>' + (competitorBoxes || '<p class="p5-muted">No competitor suggested.</p>') + (addedCompetitors ? '<div>' + addedCompetitors + '</div>' : "")
+      + '<div class="p5-row"><label>Competitor name<input class="p5-input" data-role="scope-competitor-name" maxlength="200"></label><label>Domain, if known<input class="p5-input" data-role="scope-competitor-domain" maxlength="200" placeholder="example.com"></label></div><div class="p5-actions">' + requestButton("Add competitor", "scope-add-competitor") + '</div>'
+      + '<h3 style="margin-top:16px">Keywords</h3><p class="p5-muted">A keyword that contains a monitored name or domain is kept but not used in neutral tests.</p>' + (keywordBoxes || '<p class="p5-muted">No keyword suggested.</p>') + (addedKeywords ? '<div>' + addedKeywords + '</div>' : "")
+      + '<div class="p5-row"><label>Keyword<input class="p5-input" data-role="scope-keyword" maxlength="200"></label></div><div class="p5-actions">' + requestButton("Add keyword", "scope-add-keyword") + '</div>';
+  };
+  const scopeForm = (title) => modalShell('<div class="p5-modal" role="dialog" aria-modal="true">' + modalHeader(title) + scopeInventory() + scopePicker() + '<div class="p5-actions" style="margin-top:16px">' + requestButton("Cancel", "close") + requestButton("Save and confirm scope", "create-watchset", true) + "</div></div>");
+  const watchsetModal = () => state.watchSet && !state.scopeEditing ? modalShell('<div class="p5-modal" role="dialog" aria-modal="true">' + modalHeader("Current scope") + '<p class="p5-muted">The current scope is saved. Historical evidence for models, keywords and objects stays in its original version. A new scope version starts from this one and offers anything newer recognition reports found.</p>' + watchSetSummary() + '<div class="p5-actions">' + requestButton("Close", "close") + requestButton("New scope version", "edit-watchset", true) + "</div></div>") : scopeForm(state.watchSet ? "New scope version" : "Save scope");
   const modelModal = () => modalShell('<div class="p5-modal" role="dialog" aria-modal="true">' + modalHeader("Model") + '<p class="p5-muted">Select one or more currently available models. A newly added model only creates its own probe at "Test newly added models only", and removing one never deletes past evidence.</p><div>' + state.catalog.map((model) => { const selected = state.selections.find((item) => item.modelId === model.modelId); return '<label class="p5-check"><input type="checkbox" data-model="' + esc(model.modelId) + '" ' + (selected ? "checked" : "") + '><span>' + esc(model.displayName || model.modelId) + '</span><select class="p5-select" data-mode="' + esc(model.modelId) + '"><option value="off" ' + (selected && selected.webSearchMode === "off" ? "selected" : "") + '>Offline</option><option value="provider_native" ' + (selected && selected.webSearchMode === "provider_native" ? "selected" : "") + (model.nativeWebSearchSupported ? "" : " disabled") + '>Provider Native web search</option></select></label>'; }).join("") + '</div><div class="p5-actions" style="margin-top:16px">' + requestButton("Save model selection", "save-models", true) + "</div></div>");
   const scheduleModal = () => {
     const task = state.tasks.find((item) => item.id === state.scheduleTaskId) || null;
@@ -279,7 +309,7 @@ const measurementWorkbenchScript = String.raw`<script>
     if (monthly) monthly.hidden = frequency !== "monthly";
     if (custom) custom.hidden = frequency !== "custom";
   };
-  document.addEventListener("change", async (event) => { const target = event.target; if (target instanceof HTMLSelectElement && target.dataset.role === "projects") { selectProject(target.value); await load(); return; } if (target instanceof HTMLSelectElement && target.dataset.role === "measurement-object") { state.objectId = target.value; render(); return; } if (target instanceof HTMLSelectElement && target.dataset.role === "measurement-keyword") { state.keywordId = target.value; render(); return; } if (target instanceof HTMLSelectElement && target.dataset.role === "measurement-range") { state.timeRange = target.value; render(); return; } if (target instanceof HTMLSelectElement && target.dataset.role === "measurement-search") { state.searchFilter = target.value; render(); return; } if (target instanceof HTMLInputElement && target.dataset.role === "historical-models") { state.showHistoricalModels = target.checked; render(); return; } if (target instanceof HTMLSelectElement && target.name === "frequency") { const form = target.closest("form[data-form='schedule']"); if (form) syncScheduleFields(form); } });
+  document.addEventListener("change", async (event) => { const target = event.target; if (target instanceof HTMLInputElement && (target.dataset.scopeObject || target.dataset.scopeKeyword)) { const id = target.dataset.scopeObject || target.dataset.scopeKeyword; if (target.checked) delete state.scopeExcluded[id]; else state.scopeExcluded[id] = true; return; } if (target instanceof HTMLSelectElement && target.dataset.role === "projects") { selectProject(target.value); await load(); return; } if (target instanceof HTMLSelectElement && target.dataset.role === "measurement-object") { state.objectId = target.value; render(); return; } if (target instanceof HTMLSelectElement && target.dataset.role === "measurement-keyword") { state.keywordId = target.value; render(); return; } if (target instanceof HTMLSelectElement && target.dataset.role === "measurement-range") { state.timeRange = target.value; render(); return; } if (target instanceof HTMLSelectElement && target.dataset.role === "measurement-search") { state.searchFilter = target.value; render(); return; } if (target instanceof HTMLInputElement && target.dataset.role === "historical-models") { state.showHistoricalModels = target.checked; render(); return; } if (target instanceof HTMLSelectElement && target.name === "frequency") { const form = target.closest("form[data-form='schedule']"); if (form) syncScheduleFields(form); } });
   document.addEventListener("click", async (event) => {
     const clicked = event.target;
     if (clicked instanceof Element && clicked.hasAttribute("data-modal-backdrop")) { state.modal = ""; render(); return; }
@@ -295,7 +325,28 @@ const measurementWorkbenchScript = String.raw`<script>
     if (viewMetric === "brand_name_mention" || viewMetric === "domain_body_mention") { state.discoveryMetric = viewMetric; render(); return; }
     if (viewMetric === "keyword_association_count" || viewMetric === "keyword_association_coverage" || viewMetric === "keyword_relative_weight") { state.associationMetric = viewMetric; render(); return; }
     if (!action) return;
+    if (action === "watchset") { state.scopeEditing = false; state.scopeExcluded = {}; state.scopeAdded = { competitors: [], keywords: [] }; }
     if (action === "create" || action === "watchset" || action === "models" || action === "schedule") { state.modal = action === "create" ? "create" : action; render(); return; }
+    if (action === "edit-watchset") { state.scopeEditing = true; render(); return; }
+    if (action === "scope-add-competitor") {
+      const name = document.querySelector("[data-role='scope-competitor-name']");
+      const domain = document.querySelector("[data-role='scope-competitor-domain']");
+      const value = name instanceof HTMLInputElement ? name.value.trim() : "";
+      const host = domain instanceof HTMLInputElement ? domain.value.trim() : "";
+      if (!value) return;
+      if (!state.scopeAdded.competitors.some((item) => scopeEntryKey(item.name, item.domain) === scopeEntryKey(value, host))) state.scopeAdded.competitors.push({ name: value, domain: host || null });
+      render(); return;
+    }
+    if (action === "scope-add-keyword") {
+      const input = document.querySelector("[data-role='scope-keyword']");
+      const value = input instanceof HTMLInputElement ? input.value.trim() : "";
+      if (!value) return;
+      if (!state.scopeAdded.keywords.some((item) => item.toLowerCase() === value.toLowerCase())) state.scopeAdded.keywords.push(value);
+      render(); return;
+    }
+    const dropAt = action.startsWith("scope-drop-") ? Number(action.slice(action.indexOf(":") + 1)) : -1;
+    if (action.startsWith("scope-drop-competitor:")) { state.scopeAdded.competitors.splice(dropAt, 1); render(); return; }
+    if (action.startsWith("scope-drop-keyword:")) { state.scopeAdded.keywords.splice(dropAt, 1); render(); return; }
     if (action === "close") { state.modal = ""; render(); return; }
     if (action === "close-drawer") { state.detail = []; render(); return; }
     if (!state.project) return;
@@ -314,7 +365,13 @@ const measurementWorkbenchScript = String.raw`<script>
     if (taskAction === "task-edit") { state.scheduleTaskId = taskId; state.schedulePreview = []; state.modal = "schedule"; render(); return; }
     if (taskAction === "task-delete") { state.deleteTaskId = taskId; render(); return; }
     if (taskAction === "task-confirm-delete") return perform(origin, "Delete", async () => { await api(base + "/monitoring-tasks/" + encoded(taskId), { method: "DELETE" }); state.deleteTaskId = ""; });
-    if (action === "create-watchset") return perform(origin, "Save", async () => { const row = await api(base + "/watch-sets", { method: "POST", body: "{}" }); await api(base + "/watch-sets/" + encoded(row.watchSet.id) + "/confirm", { method: "POST", body: "{}" }); state.modal = ""; });
+    if (action === "create-watchset") return perform(origin, "Save", async () => {
+      const kept = (items) => items.filter((item) => !state.scopeExcluded[item.id]).map((item) => item.id);
+      const body = { objectIds: kept(state.suggestion ? state.suggestion.competitors : []), keywordIds: kept(state.suggestion ? state.suggestion.keywords : []), competitors: state.scopeAdded.competitors, keywords: state.scopeAdded.keywords };
+      const row = await api(base + "/watch-sets", { method: "POST", body: JSON.stringify(body) });
+      await api(base + "/watch-sets/" + encoded(row.watchSet.id) + "/confirm", { method: "POST", body: "{}" });
+      state.modal = ""; state.scopeEditing = false; state.scopeExcluded = {}; state.scopeAdded = { competitors: [], keywords: [] };
+    });
     if (action === "save-configuration") return perform(origin, "Save", async () => { await api(base + "/baselines", { method: "POST", body: "{}" }); });
     if (action === "save-models") return perform(origin, "Save", async () => { const selections = []; document.querySelectorAll("input[data-model]").forEach((box) => { if (box.checked) { const modelId = box.getAttribute("data-model"); const select = document.querySelector("select[data-mode='" + modelId + "']"); selections.push({ modelId, webSearchMode: select ? select.value : "off" }); } }); await api(base + "/models", { method: "PUT", body: JSON.stringify({ selections }) }); state.modal = ""; });
     if (action === "run") return perform(origin, "Create run", async () => { await api(base + "/measurement-runs", { method: "POST", body: JSON.stringify({ idempotencyKey: crypto.randomUUID() }) }); });
