@@ -2,6 +2,7 @@
 import { sha256 } from "../../utils/hash.js";
 import { ProductProjectService } from "../projects/project-service.js";
 import { ProductMeasurementFileStore } from "./measurement-store.js";
+import { measurementStatsCsv } from "./measurement-export.js";
 import type {
   MeasurementMetricId,
   MeasurementMetricPoint,
@@ -94,6 +95,16 @@ export class ProductMeasurementStatsService {
     const value = await this.store.readSnapshot(projectId, snapshotId);
     if (!value) throw new Error("Measurement statistics snapshot was not found.");
     return value;
+  }
+
+  async exportCsv(projectId: string, snapshotId: string, metric?: string): Promise<string> {
+    const points = (await this.get(projectId, snapshotId)).points.filter((point) => !metric || point.metric === metric);
+    const runIds = [...new Set(points.map((point) => point.runId))];
+    const scopes = await Promise.all(runIds.map(async (runId) => {
+      const run = await this.store.readRun(projectId, runId);
+      return [runId, run ? await this.store.readWatchSet(projectId, run.watchSetId) : null] as const;
+    }));
+    return measurementStatsCsv(points, new Map(scopes.flatMap(([runId, scope]) => scope ? [[runId, scope] as const] : [])));
   }
 
   async pointSamples(projectId: string, snapshotId: string, pointId: string): Promise<{ point: MeasurementMetricPoint; samples: Array<{ sample: MetricPointSample; detail: import("./measurement-schema.js").MeasurementProbeDetail | null }> }> {

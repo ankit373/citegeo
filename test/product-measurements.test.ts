@@ -14,6 +14,7 @@ import { measurementPoint, ProductMeasurementStatsService, relativeKeywordWeight
 import { ProductWatchSetService } from "../src/product/measurements/watchset-service.js";
 import { handleMeasurementApi } from "../src/product/measurements/measurement-http.js";
 import type { RecognitionReport } from "../src/product/reports/report-schema.js";
+import { measurementStatsCsv } from "../src/product/measurements/measurement-export.js";
 import { DOMAIN_PROTOCOL_ID, KEYWORD_PROTOCOL_ID, type WatchSet } from "../src/product/measurements/measurement-schema.js";
 import { DOMAIN_RECOGNITION_SCHEMA_HASH } from "../src/product/recognition/recognition-prompt.js";
 import { ProductRecognitionFileStore } from "../src/product/recognition/recognition-store.js";
@@ -336,6 +337,45 @@ test("fixed example B keeps one answer to one association hit and calculates sep
     assert.deepEqual([pointFor("object-rival", "keyword-api", "keyword_relative_weight")?.value, pointFor("object-rival", "keyword-knowledge", "keyword_relative_weight")?.value], [25, 75]);
     assert.equal(relativeKeywordWeight(0, 0), null);
   });
+});
+
+test("measurement stats export writes a no-data point as an empty value, never 0", async () => {
+  await withFixture(async (fixture) => {
+    const { project } = await ready(fixture, "target.example", [{ modelId: "phase5/failing", webSearchMode: "off" }]);
+    const run = await fixture.measurements.start(project.id);
+    await settled(fixture.measurements, project.id, run.id);
+    const snapshot = await fixture.stats.build(project.id);
+    const sent: Array<{ status: number; body: unknown; contentType: string | undefined }> = [];
+    const handled = await handleMeasurementApi({
+      method: "GET", route: ["api", "projects", project.id, "measurement-stats", snapshot.id, "export.csv"],
+      url: new URL("http://local/api/projects/x/measurement-stats/y/export.csv?metric=keyword_association_coverage"),
+      readJson: async () => ({}), send: (status, body, contentType) => { sent.push({ status, body, contentType }); },
+      projects: fixture.projects, watchSets: fixture.watchSets, measurements: fixture.measurements, stats: fixture.stats,
+    });
+    assert.equal(handled, true);
+    assert.equal(sent[0]?.status, 200);
+    assert.equal(sent[0]?.contentType, "text/csv; charset=utf-8");
+    const lines = String(sent[0]?.body).trimEnd().split("\r\n");
+    const columns = (lines[0] || "").split(",");
+    const rows = lines.slice(1).map((line) => line.split(","));
+    assert.ok(rows.every((row) => row[columns.indexOf("metric")] === "keyword_association_coverage"));
+    const target = rows.find((row) => row[columns.indexOf("object")] === "Target Product" && row[columns.indexOf("keyword")] === "workflow");
+    assert.equal(target?.[columns.indexOf("value")], "");
+    assert.equal(target?.[columns.indexOf("point_state")], "no_data");
+    assert.equal(target?.[columns.indexOf("denominator")], "0");
+  });
+});
+
+test("measurement stats export keeps a partial point's value and its failed sample", () => {
+  const timestamp = "2026-09-07T00:00:00.000Z";
+  const model: import("../src/product/measurements/measurement-schema.js").MeasurementModelRun = { id: "model", projectId: "project", runId: "run", baselineId: "baseline", modelSnapshot: { selectionId: "selection", providerId: "openrouter", modelId: "fixture/model", displayName: "Fixture, large", webSearchMode: "off", nativeWebSearchSupported: false, capabilityCheckedAt: timestamp }, probeRunIds: [], status: "completed", createdAt: timestamp };
+  const run: import("../src/product/measurements/measurement-schema.js").MeasurementRun = { id: "run", projectId: "project", baselineId: "baseline", baselineVersion: 1, watchSetId: "scope", watchSetVersion: 1, source: "manual", modelScope: ["fixture/model"], plannedProbeCount: 3, completedProbeCount: 2, failedProbeCount: 1, status: "partial", budget: { requestLimit: 3, dailyRequestLimit: null, tokenLimit: null, costLimitUsd: null }, createdAt: timestamp };
+  const samples = [true, false, false].map((numerator, index) => ({ probeRunId: "probe-" + index, attemptId: "attempt-" + index, included: index < 2, numerator, exclusionReason: index < 2 ? null : "timeout" }));
+  const point = measurementPoint({ projectId: "project", metric: "domain_recognition", objectId: "target", keywordId: null, model, run, fingerprint: "fixed", samples });
+  const csv = measurementStatsCsv([point], new Map());
+  const [header, row] = csv.split("\r\n");
+  assert.equal(header, "metric,model,model_name,web_search_mode,object,comparison_object,keyword,run_id,observed_at,numerator,denominator,value,value_unit,point_state,planned,failed,probe_ids");
+  assert.equal(row, "domain_recognition,fixture/model,\"Fixture, large\",off,target,,,run,2026-09-07T00:00:00.000Z,1,2,50,percentage,partial,3,1,probe-0 | probe-1 | probe-2");
 });
 
 test("fixed example C separates recognized, unknown, and failed domain samples", () => {

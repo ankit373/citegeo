@@ -116,11 +116,13 @@ const measurementWorkbenchScript = String.raw`<script>
   };
   const colorFor = (modelId) => { let value = 0; for (const item of String(modelId)) value = (value * 31 + item.charCodeAt(0)) % colors.length; return colors[value]; };
   const formattedValue = (point) => point.value === null ? "No data yet" : point.valueUnit === "count" ? String(point.value) + " " : point.valueUnit === "percentage_points" ? point.value.toFixed(1) + "  percentage points" : point.value.toFixed(1) + "%";
-  const controlsFor = (definition) => definition[4] === "discovery"
-    ? '<div class="p5-actions"><button class="btn" data-view-metric="brand_name_mention" ' + (state.discoveryMetric === "brand_name_mention" ? "disabled" : "") + '>Brand name</button><button class="btn" data-view-metric="domain_body_mention" ' + (state.discoveryMetric === "domain_body_mention" ? "disabled" : "") + '>Domain in answer body</button></div>'
+  const downloadFor = (definition) => state.project && state.snapshot ? '<a class="btn" download href="/api/projects/' + encoded(state.project.id) + '/measurement-stats/' + encoded(state.snapshot.id) + '/export.csv?metric=' + encoded(definition[0]) + '">Download CSV</a>' : "";
+  const togglesFor = (definition) => definition[4] === "discovery"
+    ? '<button class="btn" data-view-metric="brand_name_mention" ' + (state.discoveryMetric === "brand_name_mention" ? "disabled" : "") + '>Brand name</button><button class="btn" data-view-metric="domain_body_mention" ' + (state.discoveryMetric === "domain_body_mention" ? "disabled" : "") + '>Domain in answer body</button>'
     : definition[4] === "association"
-      ? '<div class="p5-actions"><button class="btn" data-view-metric="keyword_association_count" ' + (state.associationMetric === "keyword_association_count" ? "disabled" : "") + '>Association count</button><button class="btn" data-view-metric="keyword_association_coverage" ' + (state.associationMetric === "keyword_association_coverage" ? "disabled" : "") + '>Association coverage</button><button class="btn" data-view-metric="keyword_relative_weight" ' + (state.associationMetric === "keyword_relative_weight" ? "disabled" : "") + '>Relative weight</button></div>'
+      ? '<button class="btn" data-view-metric="keyword_association_count" ' + (state.associationMetric === "keyword_association_count" ? "disabled" : "") + '>Association count</button><button class="btn" data-view-metric="keyword_association_coverage" ' + (state.associationMetric === "keyword_association_coverage" ? "disabled" : "") + '>Association coverage</button><button class="btn" data-view-metric="keyword_relative_weight" ' + (state.associationMetric === "keyword_relative_weight" ? "disabled" : "") + '>Relative weight</button>'
       : "";
+  const controlsFor = (definition) => '<div class="p5-actions">' + togglesFor(definition) + downloadFor(definition) + "</div>";
   const chart = (definition, index) => {
     const points = pointList(definition[0]);
     const valid = points.filter((item) => item.value !== null);
