@@ -1,43 +1,42 @@
 import type { SiteEvidence, SiteEvidencePage } from "../core/types.js";
 import { fetchGithubMetadata } from "../ingest/github.js";
 import { normalizeDomain } from "../utils/domain.js";
-import { load, type CheerioAPI } from "cheerio";
+import { attribute, Markup, textOf } from "../utils/markup.js";
 import { compactWhitespace, lastPathExtension, splitByCharacters, trimTrailingCharacters } from "../utils/text.js";
 
 const KEYWORD_SEPARATORS = new Set([",", "，", ";", "；", "|", "｜"]);
 const NON_HTML_EXTENSIONS = new Set(["avif", "css", "gif", "ico", "jpg", "jpeg", "js", "json", "pdf", "png", "svg", "webp", "xml"]);
 const TRAILING_SLASH = new Set(["/"]);
 
-function metaValues(document: CheerioAPI, names: string[]): string[] {
+function metaValues(document: Markup, names: string[]): string[] {
   const wanted = new Set(names.map((name) => name.toLowerCase()));
   const values: string[] = [];
-  document("meta").each((_index, element) => {
-    const row = document(element);
-    const key = (row.attr("name") || row.attr("property") || "").toLowerCase();
-    const content = row.attr("content");
+  for (const element of document.all("meta")) {
+    const key = (attribute(element, "name") || attribute(element, "property") || "").toLowerCase();
+    const content = attribute(element, "content");
     if (content && wanted.has(key)) values.push(content);
-  });
+  }
   return [...new Set(values.map(compactWhitespace).filter(Boolean))];
 }
 
-function titleContent(document: CheerioAPI): string | undefined {
-  const title = compactWhitespace(document("title").first().text());
+function titleContent(document: Markup): string | undefined {
+  const title = compactWhitespace(textOf(document.first("title")));
   return title || undefined;
 }
 
-function htmlTextSnippet(document: CheerioAPI): string | undefined {
-  const copy = load(document.html());
-  copy("script, style, noscript, svg").remove();
-  const text = compactWhitespace(copy.root().text());
+function htmlTextSnippet(html: string): string | undefined {
+  const copy = Markup.html(html);
+  copy.remove("script, style, noscript, svg");
+  const text = compactWhitespace(copy.text());
   return text ? text.slice(0, 10000) : undefined;
 }
 
-function headings(document: CheerioAPI): string[] {
+function headings(document: Markup): string[] {
   const values: string[] = [];
-  document("h1, h2").each((_index, element) => {
-    const text = compactWhitespace(document(element).text());
+  for (const element of document.all("h1, h2")) {
+    const text = compactWhitespace(textOf(element));
     if (text) values.push(text);
-  });
+  }
   return [...new Set(values)].slice(0, 30);
 }
 
@@ -45,12 +44,11 @@ function splitKeywords(value: string): string[] {
   return splitByCharacters(value, KEYWORD_SEPARATORS);
 }
 
-function jsonLdScripts(document: CheerioAPI): unknown[] {
+function jsonLdScripts(document: Markup): unknown[] {
   const rows: unknown[] = [];
-  document("script").each((_index, element) => {
-    const row = document(element);
-    if ((row.attr("type") || "").toLowerCase() !== "application/ld+json") return;
-    const raw = row.text().trim();
+  document.all("script").forEach((element) => {
+    if ((attribute(element, "type") || "").toLowerCase() !== "application/ld+json") return;
+    const raw = textOf(element).trim();
     if (!raw) return;
     try {
       rows.push(JSON.parse(raw));
@@ -89,7 +87,7 @@ function valuesFromJsonLd(input: unknown, key: "name" | "description" | "keyword
 }
 
 export function extractSiteEvidencePage(input: { url: string; html: string }): SiteEvidencePage {
-  const document = load(input.html);
+  const document = Markup.html(input.html);
   const jsonLd = jsonLdScripts(document);
   const metaKeywords = metaValues(document, ["keywords"]).flatMap(splitKeywords);
   const jsonLdKeywords = jsonLd.flatMap((row) => valuesFromJsonLd(row, "keywords"));
@@ -109,7 +107,7 @@ export function extractSiteEvidencePage(input: { url: string; html: string }): S
     jsonLdKeywords: [...new Set(jsonLdKeywords)].slice(0, 50),
     jsonLdNames: [...new Set(jsonLdNames)].slice(0, 30),
     jsonLdDescriptions: [...new Set(jsonLdDescriptions)].slice(0, 30),
-    textSnippet: htmlTextSnippet(document),
+    textSnippet: htmlTextSnippet(input.html),
   };
 }
 
@@ -157,9 +155,8 @@ async function fetchEvidencePage(url: string): Promise<SiteEvidencePage | null> 
 
 export function extractSameDomainLinks(html: string, baseUrl: string, rootDomain: string): string[] {
   const links = new Map<string, number>();
-  const document = load(html);
-  document("a[href]").each((_index, element) => {
-    const raw = document(element).attr("href")?.trim();
+  Markup.html(html).all("a[href]").forEach((element) => {
+    const raw = attribute(element, "href")?.trim();
     if (!raw || raw.startsWith("#") || raw.startsWith("mailto:") || raw.startsWith("tel:")) return;
     try {
       const url = new URL(raw, baseUrl);
@@ -188,9 +185,8 @@ async function sitemapUrls(domain: string): Promise<string[]> {
     try {
       const response = await fetchText(host);
       if (!response || !response.contentType.includes("xml")) continue;
-      const document = load(response.text, { xmlMode: true });
-      document("loc").each((_index, element) => {
-        const raw = document(element).text().trim();
+      Markup.xml(response.text).all("loc").forEach((element) => {
+        const raw = textOf(element).trim();
         try {
           const url = new URL(raw);
           if (normalizeDomain(url.hostname) === domain) urls.push(url.toString());

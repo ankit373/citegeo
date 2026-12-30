@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { load } from "cheerio";
+import { Markup } from "../src/utils/markup.js";
 import { AsyncJobRegistry } from "../src/jobs/async-job-registry.js";
 import { renderAppHtml } from "../src/ui/app-html.js";
 
@@ -47,8 +47,7 @@ test("async job registry preserves an actionable failure", async () => {
 
 test("workbench motion system covers interaction states, real chart geometry, and reduced motion", () => {
   const page = renderAppHtml();
-  const document = load(page);
-  const script = document("script").text();
+  const script = Markup.html(page).text("script");
 
   assert.doesNotThrow(() => new Function(script));
   for (const status of ["idle", "loading", "success", "error", "disabled"]) {
@@ -79,8 +78,7 @@ test("workbench motion system covers interaction states, real chart geometry, an
 
 test("every chart renderer is gated by comparable evidence before motion is applied", () => {
   const page = renderAppHtml();
-  const document = load(page);
-  const script = document("script").text();
+  const script = Markup.html(page).text("script");
 
   assert.equal(script.includes('if (!seriesDrawable(series)) return ""'), true);
   assert.equal(script.includes("if (!seriesDrawable(series)) return '<span class=\"sparkline-placeholder\"></span>'"), true);

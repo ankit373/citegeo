@@ -47,11 +47,16 @@
     "demand:explore": "npm run build && node scripts/explore-conversations.mjs"
   },
   "dependencies": {
-    "cheerio": "^1.2.0",
     "cron-parser": "^5.10.6",
+    "css-select": "^7.0.0",
+    "domhandler": "^6.0.1",
+    "domutils": "^4.1.2",
+    "htmlparser2": "^12.0.0",
     "linkify-it": "^6.1.0",
     "marked": "^18.2.1",
-    "nodemailer": "^10.6.1"
+    "nodemailer": "^10.6.1",
+    "parse5": "^8.1.1",
+    "parse5-htmlparser2-tree-adapter": "^8.0.2"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
@@ -62,11 +67,15 @@
     "@tailwindcss/cli": "^4.3.5",
     "@types/node": "^24.19.2",
     "@types/nodemailer": "^8.0.2",
+    "dom-serializer": "^3.2.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   },
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "qs": "^6.17.2"
   }
 }

@@ -2,7 +2,7 @@ import type { AnswerProvider, DiscoveryEvidence, DomainProfile, Entity, Monitori
 import { FileStore } from "../store/file-store.js";
 import { entityFromInput, normalizeDomain } from "../utils/domain.js";
 import { DomainPromptPlanner } from "../prompts/domain-prompt-planner.js";
-import { load } from "cheerio";
+import { attribute, Markup, textOf } from "../utils/markup.js";
 import { compactWhitespace, jsonContainer, lastPathExtension, trimTrailingCharacters } from "../utils/text.js";
 import { runProviderWithRetry } from "../providers/provider-retry.js";
 
@@ -29,27 +29,23 @@ const NON_HTML_EXTENSIONS = new Set(["avif", "css", "gif", "ico", "jpg", "jpeg",
 const TRAILING_SLASH = new Set(["/"]);
 
 function metaContent(html: string, name: string): string | undefined {
-  const document = load(html);
-  let result: string | undefined;
-  document("meta").each((_index, element) => {
-    if (result) return;
-    const row = document(element);
-    const key = (row.attr("name") || row.attr("property") || "").toLowerCase();
-    const content = row.attr("content");
-    if (key === name.toLowerCase() && content) result = compactWhitespace(content);
-  });
-  return result;
+  for (const element of Markup.html(html).all("meta")) {
+    const key = (attribute(element, "name") || attribute(element, "property") || "").toLowerCase();
+    const content = attribute(element, "content");
+    if (key === name.toLowerCase() && content) return compactWhitespace(content);
+  }
+  return undefined;
 }
 
 function titleContent(html: string): string | undefined {
-  const title = compactWhitespace(load(html)("title").first().text());
+  const title = compactWhitespace(textOf(Markup.html(html).first("title")));
   return title || undefined;
 }
 
 function htmlTextSnippet(html: string): string | undefined {
-  const document = load(html);
-  document("script, style, noscript, svg").remove();
-  const text = compactWhitespace(document.root().text());
+  const document = Markup.html(html);
+  document.remove("script, style, noscript, svg");
+  const text = compactWhitespace(document.text());
   return text ? text.slice(0, 8000) : undefined;
 }
 
@@ -89,9 +85,8 @@ async function fetchEvidencePage(url: string): Promise<FetchedEvidencePage | nul
 
 function extractSameDomainLinks(html: string, baseUrl: string, rootDomain: string): string[] {
   const links = new Map<string, number>();
-  const document = load(html);
-  document("a[href]").each((_index, element) => {
-    const raw = document(element).attr("href")?.trim();
+  Markup.html(html).all("a[href]").forEach((element) => {
+    const raw = attribute(element, "href")?.trim();
     if (!raw || raw.startsWith("#") || raw.startsWith("mailto:") || raw.startsWith("tel:")) return;
     try {
       const url = new URL(raw, baseUrl);
