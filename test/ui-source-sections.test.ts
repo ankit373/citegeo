@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  renderConcentration, renderCredit, renderInterference, renderKinds, renderOutreach, renderReferrals, renderSearchDemand, renderShape,
+  renderConcentration, renderCredit, renderInterference, renderKinds, renderOutreach, renderPageTypes, renderReferrals, renderSearchDemand, renderShape,
 } from "../src/ui/app/pages/source-sections.js";
 import type { InterferenceReport } from "../src/product/citations/interference.js";
 import type { ConcentrationReport } from "../src/product/citations/concentration.js";
@@ -18,8 +18,8 @@ function has(text: string, ...parts: string[]): void {
 }
 
 const calls: string[] = [];
-const actions = Object.fromEntries(["Interference", "Concentration", "Shape", "Credit", "Kinds", "Outreach", "SearchDemand", "Referrals"].map((name) => ["load" + name, () => { calls.push(name); }])) as {
-  loadInterference(): void; loadConcentration(): void; loadShape(): void; loadCredit(): void; loadKinds(): void; loadOutreach(): void; loadSearchDemand(): void; loadReferrals(): void;
+const actions = Object.fromEntries(["Interference", "Concentration", "Shape", "Credit", "Kinds", "PageTypes", "Outreach", "SearchDemand", "Referrals"].map((name) => ["load" + name, () => { calls.push(name); }])) as {
+  loadInterference(): void; loadConcentration(): void; loadShape(): void; loadCredit(): void; loadKinds(): void; loadPageTypes(): void; loadOutreach(): void; loadSearchDemand(): void; loadReferrals(): void;
 };
 
 test("every section loads itself only while idle, and says what it is waiting for", () => {
@@ -29,6 +29,8 @@ test("every section loads itself only while idle, and says what it is waiting fo
   has(renderShape("error", null, actions), "Could not read how these pages are laid out.");
   has(renderCredit("loading", undefined, actions), "Comparing where pages were cited");
   has(renderKinds("error", null, actions), "Could not read what kind of pages are cited.");
+  has(renderPageTypes("loading", null, actions), "Reading which kind of page wins each topic.");
+  has(renderPageTypes("error", null, actions), "Could not read which kind of page wins each topic.");
   has(renderOutreach("loading", null, false, actions), "Reading which pages the answers cited.");
   has(renderSearchDemand("error", null, false, actions), "Could not read the Search Console settings.");
   has(renderReferrals("loading", null, false, actions), "Checking for an Analytics property.");
@@ -36,7 +38,8 @@ test("every section loads itself only while idle, and says what it is waiting fo
   calls.length = 0;
   renderShape("idle", null, actions);
   renderKinds("idle", null, actions);
-  assert.deepEqual(calls, ["Shape", "Kinds"]);
+  renderPageTypes("idle", null, actions);
+  assert.deepEqual(calls, ["Shape", "Kinds", "PageTypes"]);
 });
 
 test("interference needs a second run and names what arrived at once", () => {
