@@ -62,6 +62,7 @@ test("the view's own csv writer agrees with the one the exports use", () => {
   const cases: Array<{ columns: string[]; rows: string[][] }> = [
     { columns: ["Brand", "Share"], rows: [["Screener.in", "31%"]] },
     { columns: ["A"], rows: [["has, comma"], ['has "quote"'], ["has\nnewline"], ["has\rreturn"]] },
+    { columns: ["Formula"], rows: [["=1+1"], ["-2+3"], ["@x"], ["-3"]] },
     { columns: ["Empty"], rows: [] },
     { columns: [], rows: [[]] },
   ];

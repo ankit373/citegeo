@@ -3,7 +3,7 @@ import type { ProductMeasurementRunService } from "./measurement-service.js";
 import type { ProductMeasurementStatsService } from "./measurement-stats.js";
 import type { ManualCompetitor, ProductWatchSetService } from "./watchset-service.js";
 
-type Sender = (status: number, body: unknown) => void;
+type Sender = (status: number, body: unknown, contentType?: string) => void;
 type Reader = () => Promise<Record<string, unknown>>;
 
 function listOfText(value: unknown): string[] | undefined {
@@ -36,6 +36,7 @@ function error(send: Sender, value: unknown): void {
 export async function handleMeasurementApi(input: {
   method: string;
   route: string[];
+  url?: URL;
   readJson: Reader;
   send: Sender;
   projects: ProductProjectService;
@@ -115,6 +116,7 @@ export async function handleMeasurementApi(input: {
       const snapshotId = route[4];
       if (!snapshotId) return false;
       if (route.length === 5 && method === "GET") return send(200, { snapshot: await stats.get(projectId, snapshotId) }), true;
+      if (route.length === 6 && route[5] === "export.csv" && method === "GET") return send(200, await stats.exportCsv(projectId, snapshotId, input.url?.searchParams.get("metric") || undefined), "text/csv; charset=utf-8"), true;
       if (route.length === 8 && route[5] === "points" && route[7] === "samples" && method === "GET") return send(200, await stats.pointSamples(projectId, snapshotId, route[6] || "")), true;
       return false;
     }
