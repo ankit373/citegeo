@@ -30,6 +30,8 @@ A key is only ever sent to the provider it belongs to. This is enforced in the p
 | `GEMINI_API_KEY` | Google Gemini |
 | `PERPLEXITY_API_KEY` | Perplexity |
 | `DEEPSEEK_API_KEY` | DeepSeek |
+| `MISTRAL_API_KEY` | Mistral |
+| `XAI_API_KEY` | xAI |
 
 A result routed through OpenRouter stays labelled as an OpenRouter result, whichever model served it.
 

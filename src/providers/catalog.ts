@@ -136,6 +136,34 @@ export const PROVIDER_DEFINITIONS: ProviderDefinition[] = [
     resultCaveat: API_CAVEAT,
   },
   {
+    id: "mistral",
+    label: "Mistral",
+    sourceType: "api",
+    envKeys: ["MISTRAL_API_KEY"],
+    defaultModels: ["mistral-small-latest"],
+    defaultModelCapabilities: [{ model: "mistral-small-latest", nativeWebSearchSupported: false }],
+    analysisModel: "mistral-small-latest",
+    // Discovered from the provider's own /v1/models listing.
+    supportsAnyModel: true,
+    supportsNativeCitations: false,
+    supportsWebSearch: false,
+    resultCaveat: API_CAVEAT,
+  },
+  {
+    id: "xai",
+    label: "xAI",
+    sourceType: "api",
+    envKeys: ["XAI_API_KEY"],
+    defaultModels: ["grok-4.3"],
+    defaultModelCapabilities: [{ model: "grok-4.3", nativeWebSearchSupported: false }],
+    analysisModel: "grok-4.3",
+    // Discovered from the provider's own /v1/language-models listing.
+    supportsAnyModel: true,
+    supportsNativeCitations: false,
+    supportsWebSearch: false,
+    resultCaveat: API_CAVEAT,
+  },
+  {
     id: "vertex-ai",
     label: "Google Vertex AI",
     sourceType: "api",
@@ -313,6 +341,22 @@ export class ProviderCatalog {
       new OpenAICompatibleProvider({
         definition: definition("deepseek"),
         endpoint: "https://api.deepseek.com/chat/completions",
+      }),
+    );
+
+    this.providers.set(
+      "mistral",
+      new OpenAICompatibleProvider({
+        definition: definition("mistral"),
+        endpoint: "https://api.mistral.ai/v1/chat/completions",
+      }),
+    );
+
+    this.providers.set(
+      "xai",
+      new OpenAICompatibleProvider({
+        definition: definition("xai"),
+        endpoint: "https://api.grok.com/v1/chat/completions",
       }),
     );
 

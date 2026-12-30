@@ -81,6 +81,30 @@ const LISTINGS: Partial<Record<ProductProviderId, Listing>> = {
       return [{ id, ...(typeof row.displayName === "string" ? { name: row.displayName } : {}), vendor: "google" }];
     });
   },
+  mistral: async (apiKey) => {
+    const payload = asObject(await getJson("https://api.mistral.ai/v1/models", { Authorization: `Bearer ${apiKey}` }));
+    return asArray(payload?.data).flatMap((value) => {
+      const row = asObject(value);
+      if (typeof row?.id !== "string" || asObject(row.capabilities)?.completion_chat !== true || !answersQuestions(row.id)) return [];
+      const created = typeof row.created === "number" ? new Date(row.created * 1000).toISOString() : undefined;
+      return [{
+        id: row.id,
+        ...(typeof row.name === "string" && row.name ? { name: row.name } : {}),
+        vendor: "mistral",
+        ...(created ? { releasedAt: created } : {}),
+      }];
+    });
+  },
+  // The language-model listing leaves out image and video models, which cannot answer a question.
+  xai: async (apiKey) => {
+    const payload = asObject(await getJson("https://api.grok.com/v1/language-models", { Authorization: `Bearer ${apiKey}` }));
+    return asArray(payload?.models).flatMap((value) => {
+      const row = asObject(value);
+      if (typeof row?.id !== "string" || !answersQuestions(row.id)) return [];
+      const created = typeof row.created === "number" ? new Date(row.created * 1000).toISOString() : undefined;
+      return [{ id: row.id, vendor: "xai", ...(created ? { releasedAt: created } : {}) }];
+    });
+  },
 };
 
 /**

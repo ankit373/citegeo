@@ -25,7 +25,7 @@ export function expectNoOutbound(seen: () => string[]): void {
 
 const PROVIDER_KEYS = [
   "OPENROUTER_API_KEY", "OPENROUTER_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "PERPLEXITY_API_KEY",
-  "DEEPSEEK_API_KEY", "OPENAI_COMPATIBLE_API_KEY", "AZURE_OPENAI_API_KEY", "WATSONX_API_KEY",
+  "DEEPSEEK_API_KEY", "MISTRAL_API_KEY", "XAI_API_KEY", "OPENAI_COMPATIBLE_API_KEY", "AZURE_OPENAI_API_KEY", "WATSONX_API_KEY",
 ];
 
 /** A fixture server must never reach a provider, whatever keys the developer's shell holds. */

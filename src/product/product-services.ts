@@ -89,7 +89,7 @@ export interface ProductServerDependencies {
 
 // Providers whose models are read from the provider's own listing endpoint, or
 // from its declared models where it publishes no listing.
-const DIRECT_PROVIDERS: ProductProviderId[] = ["openai", "anthropic", "gemini", "perplexity", "deepseek"];
+const DIRECT_PROVIDERS: ProductProviderId[] = ["openai", "anthropic", "gemini", "perplexity", "deepseek", "mistral", "xai"];
 
 // Offer whichever providers are actually configured, so a machine is never
 // shown models it cannot call. OpenRouter keeps its own catalogue because only

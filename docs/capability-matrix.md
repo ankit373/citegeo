@@ -40,3 +40,17 @@ A capability counts as complete only when real-provider code exists, self-checks
 - Confirmed competitors must have entity evidence; unclear same-name entities must remain possible related brands.
 - Main source sections must show only related sources; possible and excluded sources must be collapsed.
 - Generated reports must be understandable without knowing GEO, SOV, prompt matrices, or provider internals.
+
+## Direct Providers
+
+Each direct provider reads its own key and sends it only to its own endpoint. Web search is marked per provider from what the adapter actually sends, not from what the provider sells.
+
+| Provider | Key | Models from | Web search and citations |
+|---|---|---|---|
+| OpenAI | `OPENAI_API_KEY` | `/v1/models` listing | Optional, requested per run |
+| Anthropic | `ANTHROPIC_API_KEY` | `/v1/models` listing | Optional, requested per run |
+| Google Gemini | `GEMINI_API_KEY` | `/v1beta/models` listing | Paid plan only |
+| Perplexity | `PERPLEXITY_API_KEY` | Declared models | Always on |
+| DeepSeek | `DEEPSEEK_API_KEY` | Declared models | None |
+| Mistral | `MISTRAL_API_KEY` | `/v1/models` listing, chat models only | None: search runs only through Mistral's agents API, which is not called |
+| xAI | `XAI_API_KEY` | `/v1/language-models` listing | None: the server-side search tool is not requested |

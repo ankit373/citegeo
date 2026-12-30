@@ -97,7 +97,7 @@ npm run self-check
 Check you are not committing secrets or private run data:
 
 ```bash
-rg -n "OPENROUTER|OPENAI|ANTHROPIC|GEMINI|PERPLEXITY|DEEPSEEK|api_key|secret|token" .
+rg -n "OPENROUTER|OPENAI|ANTHROPIC|GEMINI|PERPLEXITY|DEEPSEEK|MISTRAL|XAI|api_key|secret|token" .
 ```
 
 Never include `.env`, generated reports, private domains or prompts, or local run directories.
