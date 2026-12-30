@@ -1,4 +1,4 @@
-import { load } from "cheerio";
+import { attribute, Markup } from "../../utils/markup.js";
 
 // The mark a site publishes for itself, read from the page rather than guessed
 // at a conventional path. A site that declares none has none.
@@ -6,19 +6,18 @@ import { load } from "cheerio";
 /** Every icon a page declares, strongest first. Absolute, resolved against the
  * page it was declared on. */
 export function declaredIcons(html: string, pageUrl: string): string[] {
-  const document = load(html);
   const found: Array<{ href: string; weight: number; size: number }> = [];
-  document("link[rel]").each((_unused, node) => {
-    const rel = (document(node).attr("rel") || "").toLocaleLowerCase();
-    const href = (document(node).attr("href") || "").trim();
-    if (!href) return;
+  for (const node of Markup.html(html).all("link[rel]")) {
+    const rel = (attribute(node, "rel") || "").toLocaleLowerCase();
+    const href = (attribute(node, "href") || "").trim();
+    if (!href) continue;
     // A mask icon is a monochrome silhouette and reads as a black square.
     const weight = rel.includes("apple-touch-icon") ? 3 : rel.includes("shortcut icon") ? 2 : rel.includes("icon") && !rel.includes("mask") ? 2 : 0;
-    if (!weight) return;
-    const sizes = document(node).attr("sizes") || "";
+    if (!weight) continue;
+    const sizes = attribute(node, "sizes") || "";
     const size = Number(sizes.split("x")[0]) || 0;
     found.push({ href, weight, size });
-  });
+  }
   found.sort((left, right) => (right.weight - left.weight) || (right.size - left.size));
   const out: string[] = [];
   for (const entry of found) {

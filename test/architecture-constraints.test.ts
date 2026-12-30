@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
-import { load } from "cheerio";
+import { Markup } from "../src/utils/markup.js";
 import { renderWorkbenchScript } from "../src/ui/workbench-script.js";
 
 interface Finding {
@@ -58,8 +58,7 @@ test("all first-party code contains no regular expressions", () => {
 });
 
 test("browser script contains no regular expressions", () => {
-  const document = load(renderWorkbenchScript());
-  const script = document("script").text();
+  const script = Markup.html(renderWorkbenchScript()).text("script");
   assert.ok(script.length > 0);
   assert.deepEqual(regularExpressionFindings("workbench-browser.js", script), []);
 });

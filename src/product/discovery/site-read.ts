@@ -1,4 +1,4 @@
-import { load } from "cheerio";
+import { attribute, Markup, textOf } from "../../utils/markup.js";
 
 // Reads enough of a site to say what the company does. Not a crawler: a
 // handful of pages a human would open to answer that same question.
@@ -61,34 +61,34 @@ export function squash(value: string): string {
 export const PAGE_TEXT_DEFAULT = 4000;
 
 export function readPage(url: string, html: string, textLimit = PAGE_TEXT_DEFAULT): SitePage {
-  const document = load(html);
+  const document = Markup.html(html);
   const meta = (name: string) =>
-    squash(document(`meta[name="${name}"]`).attr("content") || document(`meta[property="${name}"]`).attr("content") || "");
+    squash(attribute(document.first(`meta[name="${name}"]`), "content") || attribute(document.first(`meta[property="${name}"]`), "content") || "");
   // Scripts and styles are not prose, and they dominate a naive text read.
-  document("script,style,noscript,svg").remove();
+  document.remove("script,style,noscript,svg");
   // Adjacent blocks concatenate with no separator, so "</h2><p>Chartink" reads
   // as one word and the name on the page is never found.
-  document("p,div,li,h1,h2,h3,h4,h5,h6,br,tr,td,th,section,article,header,footer,nav,blockquote,pre,figcaption").after(" ");
+  document.insertTextAfter("p,div,li,h1,h2,h3,h4,h5,h6,br,tr,td,th,section,article,header,footer,nav,blockquote,pre,figcaption", " ");
   const headings: string[] = [];
-  document("h1,h2,h3").each((_, node) => {
-    const text = squash(document(node).text());
+  for (const node of document.all("h1,h2,h3")) {
+    const text = squash(textOf(node));
     if (text && headings.length < 30) headings.push(text);
-  });
+  }
   // Counted before the text is squashed, because the markup is the only place
   // the layout exists: the text reads the same either way.
   const shape: PageShape = {
-    headings: document("h1,h2,h3,h4,h5,h6").length,
-    listItems: document("li").length,
-    tables: document("table").length,
-    paragraphs: document("p").length,
+    headings: document.all("h1,h2,h3,h4,h5,h6").length,
+    listItems: document.all("li").length,
+    tables: document.all("table").length,
+    paragraphs: document.all("p").length,
   };
   return {
     url,
-    title: squash(document("title").first().text()) || meta("og:title"),
+    title: squash(textOf(document.first("title"))) || meta("og:title"),
     description: meta("description") || meta("og:description"),
     headings,
     shape,
-    text: squash(document("body").text()).slice(0, textLimit),
+    text: squash(document.text("body")).slice(0, textLimit),
   };
 }
 

@@ -1,4 +1,4 @@
-import { load } from "cheerio";
+import { Markup, textOf } from "../../utils/markup.js";
 import { assertSafeKey, ObjectStoreError, type ObjectStore } from "./object-store.js";
 import { encodeKeyPath, signRequest, type SigningKeys } from "./sigv4.js";
 
@@ -100,13 +100,13 @@ export class S3ObjectStore implements ObjectStore {
       if (token) query["continuation-token"] = token;
       const response = await this.send("GET", this.urlFor("", query));
       if (!response.ok) throw await this.failure("list", prefix, response);
-      const document = load(await response.text(), { xmlMode: true });
-      document("Contents > Key").each((_, node) => {
-        const full = document(node).text();
+      const document = Markup.xml(await response.text());
+      for (const node of document.all("Contents > Key")) {
+        const full = textOf(node);
         if (full) found.push(this.prefix ? full.slice(this.prefix.length + 1) : full);
-      });
-      token = document("IsTruncated").first().text() === "true"
-        ? document("NextContinuationToken").first().text() || undefined
+      }
+      token = textOf(document.first("IsTruncated")) === "true"
+        ? textOf(document.first("NextContinuationToken")) || undefined
         : undefined;
     } while (token);
     return found.sort();
@@ -114,7 +114,7 @@ export class S3ObjectStore implements ObjectStore {
 
   private async failure(action: string, key: string, response: Response): Promise<ObjectStoreError> {
     const body = await response.text().catch(() => "");
-    const code = load(body, { xmlMode: true })("Code").first().text();
+    const code = textOf(Markup.xml(body).first("Code"));
     const detail = code ? `${code} (HTTP ${response.status})` : `HTTP ${response.status}`;
     return new ObjectStoreError(`Could not ${action} "${key}" in bucket ${this.config.bucket}: ${detail}`);
   }

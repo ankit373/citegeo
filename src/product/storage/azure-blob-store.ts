@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { load } from "cheerio";
+import { Markup, textOf } from "../../utils/markup.js";
 import { assertSafeKey, ObjectStoreError, type ObjectStore } from "./object-store.js";
 
 // Azure signs with its own SharedKey scheme, not SigV4, so it needs its own
@@ -114,19 +114,19 @@ export class AzureBlobObjectStore implements ObjectStore {
       if (marker) query.marker = marker;
       const response = await this.send("GET", this.urlFor("", query));
       if (!response.ok) throw await this.failure("list", prefix, response);
-      const document = load(await response.text(), { xmlMode: true });
-      document("Blob > Name").each((_, node) => {
-        const full = document(node).text();
+      const document = Markup.xml(await response.text());
+      for (const node of document.all("Blob > Name")) {
+        const full = textOf(node);
         if (full) found.push(this.prefix ? full.slice(this.prefix.length + 1) : full);
-      });
-      marker = document("NextMarker").first().text() || undefined;
+      }
+      marker = textOf(document.first("NextMarker")) || undefined;
     } while (marker);
     return found.sort();
   }
 
   private async failure(action: string, key: string, response: Response): Promise<ObjectStoreError> {
     const body = await response.text().catch(() => "");
-    const code = load(body, { xmlMode: true })("Code").first().text();
+    const code = textOf(Markup.xml(body).first("Code"));
     return new ObjectStoreError(
       `Could not ${action} "${key}" in container ${this.config.container}: ${code ? `${code} (HTTP ${response.status})` : `HTTP ${response.status}`}`,
     );
